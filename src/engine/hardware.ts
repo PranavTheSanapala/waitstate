@@ -101,11 +101,11 @@ export const HARDWARE: readonly HardwareSpec[] = [
     sources: [BLACKWELL_PDF],
   },
   {
-    id: 'm4max', name: 'Apple M4 Max (40-core GPU)', shortName: 'M4 Max', memoryKind: 'unified', memoryLabel: 'unified LPDDR5X',
+    id: 'm4max', name: 'Apple M4 Max', shortName: 'M4 Max', memoryKind: 'unified', memoryLabel: 'unified LPDDR5X',
     memoryBytes: 128 * GB, bandwidth: 0.546 * TB,
     flops: { fp16: 18 * TFLOPS },
     chipsPerUnit: 1, sharding: 'tensor', maxUnits: 1,
-    note: 'Apple publishes no compute figure. 18 TFLOPS is a third-party FP32 number, used here for every precision.',
+    note: 'The 40-core GPU version. Apple publishes no compute figure. 18 TFLOPS is a third-party FP32 number, used here for every precision.',
     sources: [
       { label: 'flopper.io spec sheet', url: 'https://flopper.io/gpu/apple-m4-max/spec-sheet' },
       { label: 'Tom’s Hardware (bandwidth)', url: 'https://www.tomshardware.com/desktops/exploring-apple-silicons-local-ai-performance-with-the-mac-studio-and-m4-max-m4-max-beats-gb10-and-strix-halo-in-decode-throughput-but-memory-bandwidth-isnt-everything' },
