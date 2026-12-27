@@ -89,9 +89,9 @@ Hardware figures and their sources are in [`src/engine/hardware.ts`](src/engine/
 ```
 src/engine/      models, hardware, the decode model (no UI code)
 src/state/       the scenario and its link format
-src/brand/       the slat wall and the mark
+src/brand/       the mark
 src/pages/       one file per page
-src/components/  controls, kitchen, roofline, comparison, token race, live count
+src/components/  the simulator window, its charts, the home page's animations, live count
 netlify/         the visitor count
 ```
 
