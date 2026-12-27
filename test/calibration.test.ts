@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, predictedBatchMs, predictedFullLoad, predictedMs,
+  MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP,
+  predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs,
 } from '../src/engine/calibration'
 import { estimateDecode } from '../src/engine/decode'
 import { findHardware } from '../src/engine/hardware'
@@ -35,6 +36,21 @@ it('four H100s sharing a model lose time swapping results', () => {
 describe('full load on NVIDIA servers, left out of the fit', () => {
   it.each(MEASURED_FULL_LOAD)('$model $quant on $units x $gpu', (p) => {
     expect(miss(predictedFullLoad(p), p.perGpu)).toBeLessThan(0.35)
+  })
+})
+
+describe('desktop chips running llama.cpp, left out of the fit', () => {
+  const name = '$model.name $quant on $gpu at $context tokens'
+
+  it.each(MEASURED_LLAMA_CPP.filter((p) => p.quant === 'fp16'))(name, (p) => {
+    expect(miss(predictedLlamaCpp(p), p.tokensPerSecond)).toBeLessThan(0.07)
+  })
+
+  // Always too fast in 4 and 8 bits. Recorded as it is, so a fix has something to beat.
+  it.each(MEASURED_LLAMA_CPP.filter((p) => p.quant !== 'fp16'))(`${name}, too fast`, (p) => {
+    const ratio = predictedLlamaCpp(p) / p.tokensPerSecond
+    expect(ratio).toBeGreaterThan(1)
+    expect(ratio).toBeLessThan(p.gpu === 'h100' ? 2 : 1.56)
   })
 })
 

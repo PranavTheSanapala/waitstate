@@ -10,12 +10,19 @@ export const MEASURED_SOURCE = 'https://arxiv.org/abs/2609.12923'
 export const BATCH_SOURCE = 'https://github.com/Generated-Computers/GCPU/issues/2'
 export const FULL_LOAD_SOURCE =
   'https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/developer-guide/perf-overview.md'
+export const LLAMA_CUDA_SOURCE = 'https://github.com/ggml-org/llama.cpp/discussions/15013'
+export const LLAMA_APPLE_SOURCE = 'https://github.com/ggml-org/llama.cpp/discussions/4167'
+export const RTX4090_SOURCE = 'https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference'
+export const RTX5090_SOURCE = 'https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/'
 
 const H100_NVL: HardwareSpec = { ...findHardware('h100')!, id: 'h100-nvl', memoryBytes: 94e9, bandwidth: 3.9e12 }
 
 /** Tested by others, but not offered on the site. */
 const QWEN3_8B: ModelSpec = {
   id: 'qwen3-8b', name: 'Qwen3 8B', totalParams: 8.19e9, activeParams: 8.19e9, layers: 36, heads: 32, kvHeads: 8, headDim: 128,
+}
+const LLAMA2_7B: ModelSpec = {
+  id: 'llama2-7b', name: 'Llama 2 7B', totalParams: 6.74e9, activeParams: 6.74e9, layers: 32, heads: 32, kvHeads: 32, headDim: 128,
 }
 const OLMOE: ModelSpec = {
   id: 'olmoe', name: 'OLMoE 1B-7B (MoE)', totalParams: 6.92e9, activeParams: 1.28e9,
@@ -100,3 +107,43 @@ export function predictedFullLoad(p: FullLoadPoint): number {
   const promptSeconds = (users * flopsPerToken(model, 500)) / (e.peakFlops * COMPUTE_EFFICIENCY)
   return users / (e.stepSeconds + promptSeconds) / p.units
 }
+
+export interface LlamaCppPoint {
+  model: ModelSpec
+  quant: Precision
+  gpu: string
+  /** Average length of the chat while it was being written. */
+  context: number
+  tokensPerSecond: number
+  source: string
+}
+
+const llama = (
+  model: ModelSpec, quant: Precision, gpu: string, source: string, speeds: Record<number, number>,
+): LlamaCppPoint[] =>
+  Object.entries(speeds).map(([context, tokensPerSecond]) => ({ model, quant, gpu, source, context: Number(context), tokensPerSecond }))
+
+/**
+ * One user with llama.cpp, the usual choice on a desktop. None fitted.
+ *
+ * The 4-bit files are the ones people download (Q4_0, Q4_K_M and similar). They hold
+ * 4.5 to 4.9 bits per weight, not 4, which is part of why these estimates are fast.
+ */
+export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
+  ...llama(LLAMA2_7B, 'fp16', 'm4max', LLAMA_APPLE_SOURCE, { 64: 31.64 }),
+  ...llama(LLAMA2_7B, 'fp8', 'm4max', LLAMA_APPLE_SOURCE, { 64: 54.05 }),
+  ...llama(LLAMA2_7B, 'fp4', 'm4max', LLAMA_APPLE_SOURCE, { 64: 83.06 }),
+  ...llama(LLAMA2_7B, 'fp4', 'rtx4090', LLAMA_CUDA_SOURCE, { 64: 188.96 }),
+  ...llama(LLAMA2_7B, 'fp4', 'rtx5090', LLAMA_CUDA_SOURCE, { 64: 300.4 }),
+  ...llama(LLAMA2_7B, 'fp4', 'h100', LLAMA_CUDA_SOURCE, { 64: 280.74 }),
+  // Answers of 512 to 8,192 tokens from an empty chat, so half of that on average.
+  ...llama(findModel('8b')!, 'fp16', 'rtx4090', RTX4090_SOURCE, { 256: 54.84, 512: 54.34, 2048: 52.63, 4096: 50.88 }),
+  ...llama(findModel('8b')!, 'fp4', 'rtx4090', RTX4090_SOURCE, { 256: 130.58, 512: 127.74, 2048: 119.44, 4096: 110.66 }),
+  ...llama(QWEN3_8B, 'fp4', 'rtx5090', RTX5090_SOURCE, { 4096: 185.91, 8192: 169.78, 32768: 111.91 }),
+  ...llama(findModel('14b')!, 'fp4', 'rtx5090', RTX5090_SOURCE, { 4096: 123.79, 8192: 115.45, 32768: 82.35 }),
+  ...llama(findModel('30b-a3b')!, 'fp4', 'rtx5090', RTX5090_SOURCE, { 4096: 234.3, 8192: 170.49, 32768: 110.65 }),
+  ...llama(findModel('32b')!, 'fp4', 'rtx5090', RTX5090_SOURCE, { 4096: 61.38, 8192: 55.53, 32768: 43.82 }),
+]
+
+export const predictedLlamaCpp = ({ model, quant, gpu, context }: LlamaCppPoint): number =>
+  estimateDecode({ model, quant, hardware: findHardware(gpu)!, units: 1, users: 1, context }).tokensPerSecondPerUser
