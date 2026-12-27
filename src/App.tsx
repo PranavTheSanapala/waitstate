@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Mark } from './brand/Mark'
-import { LiveCount, useLiveCount } from './components/LiveCount'
+import { useLiveCount } from './components/LiveCount'
+import { Footer, Nav } from './components/Shell'
 import { HardwarePage } from './pages/HardwarePage'
 import { Home } from './pages/Home'
 import { Learn } from './pages/Learn'
 import { MethodPage } from './pages/MethodPage'
 import { Simulator } from './pages/Simulator'
 import { OpenScenario, pageFrom, PAGES, type Page } from './router'
-import { formatScenario, parseScenario, type Scenario } from './state/scenario'
+import { DEFAULT_SCENARIO, formatScenario, parseScenario, type Scenario } from './state/scenario'
 
-const NAV: [Page, string][] = [['simulator', 'Simulator'], ['learn', 'How it works'], ['hardware', 'Chips'], ['method', 'The math']]
+const DEFAULT_QUERY = formatScenario(DEFAULT_SCENARIO)
 
 export function App() {
   const [page, setPage] = useState<Page>(() => pageFrom(location.hash, location.search))
@@ -39,11 +39,13 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (page !== 'simulator') return
+    if (page !== 'simulator' && page !== 'home') return
+    // An untouched home page keeps its clean address.
+    if (page === 'home' && !location.search && query === DEFAULT_QUERY) return
     // Browsers limit how often the address may change, so wait for sliders to settle.
     const timer = setTimeout(() => {
       try {
-        history.replaceState(null, '', `${query}#simulator`)
+        history.replaceState(null, '', `${query}#${page}`)
         known.current = query
       } catch {
         // Sandboxed frames refuse this; the copy button still works.
@@ -76,36 +78,18 @@ export function App() {
 
   return (
     <OpenScenario value={open}>
-      <a href="#main" className="sr-only" onClick={(e) => { e.preventDefault(); main.current?.focus() }}>Skip to content</a>
-      <header className="on-brand sticky top-0 z-30 !bg-none bg-brand">
-        <div className="wrap flex flex-wrap items-center gap-x-3 gap-y-0 sm:gap-x-8 border-b border-line">
-          <a href="#home" className="flex min-h-13 items-center gap-2.5" aria-current={page === 'home' ? 'page' : undefined}>
-            <Mark className="size-5" />
-            <span className="big text-2xl">Waitstate</span>
-          </a>
-          <div className="ml-auto text-sm sm:order-last sm:text-base"><LiveCount count={live} /></div>
-          <nav aria-label="Pages" className="order-last -mx-2 flex basis-full sm:order-none sm:basis-auto">
-            {NAV.map(([id, label]) => (
-              <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined} className="nav-link">{label}</a>
-            ))}
-          </nav>
-        </div>
-      </header>
-
-      <main ref={main} tabIndex={-1} className="page outline-none" key={page}>
-        {page === 'home' && <Home />}
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-white focus:px-4 focus:py-3" onClick={(e) => { e.preventDefault(); main.current?.focus() }}>Skip to content</a>
+      <Nav page={page} live={live} />
+      <main ref={main} tabIndex={-1} className="enter outline-none" key={page}>
+        {page === 'home' && <Home scenario={scenario} onChange={patch} />}
         {page === 'simulator' && <Simulator scenario={scenario} onChange={patch} />}
         {page === 'learn' && <Learn />}
         {page === 'hardware' && <HardwarePage />}
         {page === 'method' && <MethodPage />}
       </main>
 
-      <footer className="on-panel">
-        <div className="wrap flex flex-wrap items-center justify-between gap-x-10 gap-y-4 py-9">
-          <p className="max-w-[52ch] text-soft">Waitstate estimates writing speed from published chip figures. Measure before you spend money on it.</p>
-          <a className="link" href="https://github.com/PranavTheSanapala/waitstate" target="_blank" rel="noreferrer">Source code on GitHub</a>
-        </div>
-      </footer>
+      <div className="foot max-md:hidden" />
+      <Footer />
     </OpenScenario>
   )
 }
