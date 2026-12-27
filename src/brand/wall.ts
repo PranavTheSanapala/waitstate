@@ -1,5 +1,5 @@
 /**
- * The slat wall: the picture Waitstate and Softmax share. Framework-free.
+ * The slat wall: the picture Waitstate and Softmaxx share. Framework-free.
  * The page decides how tall each slat is and how much of it is lit; the wall
  * handles drawing, the sweep, the pointer, resizing and reduced motion.
  */
