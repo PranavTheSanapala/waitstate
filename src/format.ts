@@ -11,6 +11,12 @@ export function num(n: number): string {
 }
 const trim = (n: number) => String(Number(n.toPrecision(n >= 100 ? 3 : 2)))
 
+/** Published figures keep every digit they came with: 3.35 TB/s, not 3.4. */
+export function spec(n: number): string {
+  const [size, unit] = n >= 1e15 ? [1e15, 'PB'] : n >= 1e12 ? [1e12, 'TB'] : [1e9, 'GB']
+  return `${Number((n / size).toPrecision(4))} ${unit}`
+}
+
 export function bytes(n: number): string {
   if (n >= 1e12) return `${trim(n / 1e12)} TB`
   if (n >= 1e9) return `${trim(n / 1e9)} GB`
@@ -35,7 +41,7 @@ export function percent(share: number): string {
   if (p <= 0 || p >= 100) return `${Math.round(p)}%`
   const edge = Math.min(p, 100 - p)
   if (edge < 0.01) return p < 50 ? '<0.01%' : '>99.99%'
-  return `${p.toFixed(edge < 0.1 ? 2 : edge < 10 ? 1 : 0)}%`
+  return `${Number(p.toFixed(edge < 0.1 ? 2 : edge < 10 ? 1 : 0))}%`
 }
 
 export const tokens = (n: number): string => (n >= 1024 ? `${trim(n / 1024)}K` : String(n))
