@@ -1,6 +1,7 @@
 import { estimateDecode, type DecodeEstimate, type Workload } from '../engine/decode'
 import { findHardware, type HardwareSpec, type Precision } from '../engine/hardware'
 import { findModel } from '../engine/models'
+import { speedRange, type SpeedRange } from '../engine/range'
 
 export interface Rig {
   hardwareId: string
@@ -84,6 +85,8 @@ export interface RigResult {
   hardware: HardwareSpec
   workload: Workload
   estimate: DecodeEstimate
+  /** Null when the user chose the efficiency. */
+  range: SpeedRange | null
   label: string
 }
 
@@ -96,6 +99,6 @@ export function evaluate(s: Scenario): RigResult[] {
       efficiency: s.efficiency ?? undefined,
     }
     const label = rig.units > 1 ? `${rig.units} × ${hardware.shortName}` : hardware.shortName
-    return { rig, hardware, workload, estimate: estimateDecode(workload), label }
+    return { rig, hardware, workload, estimate: estimateDecode(workload), range: speedRange(workload), label }
   })
 }

@@ -27,10 +27,10 @@ export function Comparison({ results }: { results: RigResult[] }) {
         })}
       </div>}
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Every machine in numbers">
-        <table className="w-full min-w-[720px] border-collapse text-left tabular-nums">
+        <table className="w-full min-w-[820px] border-collapse text-left tabular-nums">
           <thead>
             <tr className="border-b border-line align-bottom">
-              {['Hardware', 'Memory', 'Bandwidth', 'Most users', 'Total tok/s', 'Waiting', 'Limited by', 'Balance point'].map((h) => (
+              {['Hardware', 'Memory', 'Bandwidth', 'Most users', 'Likely tok/s each', 'Total tok/s', 'Waiting', 'Limited by', 'Balance point'].map((h) => (
                 <th key={h} scope="col" className="mono py-2 pr-4 font-normal text-soft">{h}</th>
               ))}
             </tr>
@@ -45,6 +45,7 @@ export function Comparison({ results }: { results: RigResult[] }) {
                   <td className="py-3 pr-4">{spec(r.hardware.memoryBytes * chips)}</td>
                   <td className="py-3 pr-4">{spec(r.hardware.bandwidth * chips)}/s</td>
                   <td className="py-3 pr-4">{e.maxUsers === Infinity ? 'No limit' : num(e.maxUsers)}</td>
+                  <td className="py-3 pr-4 whitespace-nowrap">{e.fits && r.range ? `${num(r.range.low)} to ${num(r.range.high)}` : '–'}</td>
                   <td className="py-3 pr-4">{e.fits ? num(e.tokensPerSecondTotal) : '–'}</td>
                   <td className="py-3 pr-4">{e.fits ? percent(1 - e.computingShare) : '–'}</td>
                   <td className="py-3 pr-4">{e.fits ? (e.bound === 'memory' ? 'Memory' : 'Compute') : 'Capacity'}</td>

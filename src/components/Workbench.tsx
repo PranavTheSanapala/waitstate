@@ -64,6 +64,30 @@ function TimeStrip({ result: { estimate: e } }: { result: RigResult }) {
   )
 }
 
+/** Where the real speed probably lies, and what that rests on. */
+function LikelyRange({ result: { estimate: e, range } }: { result: RigResult }) {
+  if (!range) return <p className="border-t border-line px-4 py-3 text-sm text-soft sm:px-5">No range here, because you set the share of bandwidth yourself.</p>
+  // The bar runs from zero, so a wide range looks as wide as it is.
+  const at = (speed: number) => `${(speed / range.high) * 100}%`
+  return (
+    <div className="grid items-center gap-x-6 gap-y-2.5 border-t border-line p-4 sm:grid-cols-2 sm:px-5">
+      <p className="text-sm">
+        Likely <span className="font-medium">{num(range.low)} to {num(range.high)}</span> tokens per second for each user.{' '}
+        <span className="text-soft">
+          {range.basis === 'checked'
+            ? `From how far off we were on ${range.results} published results for similar setups.`
+            : 'There are too few published results for this chip, so this covers our worst misses on others.'}
+        </span>{' '}
+        <a href="#method" className="underline underline-offset-4">How we check</a>
+      </p>
+      <div className="relative h-4 bg-[#eceae6]" aria-hidden="true">
+        <div className="slats bar absolute inset-y-0 text-wait" style={{ left: at(range.low), right: 0 }} />
+        <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: at(e.tokensPerSecondPerUser) }} />
+      </div>
+    </div>
+  )
+}
+
 function CopyLink({ query }: { query: string }) {
   // Remember which link was copied, so any change to the setup resets the button.
   const [copied, setCopied] = useState<{ link: string; ok: boolean } | null>(null)
@@ -124,6 +148,7 @@ export function Workbench({ scenario, onChange }: { scenario: Scenario; onChange
                 <Stat label="Waiting" note="of the time, the chip sits idle"><Tween value={1 - e.computingShare} format={percent} /></Stat>
                 <Stat label="Limited by" note={e.bound === 'memory' ? `Twice the compute adds ${gain(e, e.computeSeconds)}` : `Twice the memory speed adds ${gain(e, e.memorySeconds)}`}>{e.bound === 'memory' ? 'Memory' : 'Compute'}</Stat>
               </dl>
+              <LikelyRange result={main} />
               <TimeStrip result={main} />
             </>
           ) : (
