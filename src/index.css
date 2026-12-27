@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/* inline: colours must resolve where they are used, so red and black blocks can change them. */
+@theme inline {
+  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Anybody Variable', 'Arial Narrow', Impact, sans-serif;
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-red: var(--red);
+  --color-warn: var(--warn);
+}
+
+/* The page follows the system theme; a data-theme on the root overrides it. */
+:root {
+  color-scheme: light dark;
+  --black: #0c0a0b;
+  --red: #ff2a1f;
+  --page: light-dark(#ffffff, #0c0a0b);
+  --ink: light-dark(#0c0a0b, #ffffff);
+  --line: light-dark(#dedbdc, #343031);
+  /* Second level of emphasis. Never lower: 70% ink stays readable, less does not. */
+  --soft: color-mix(in srgb, var(--ink) 70%, transparent);
+  --warn: light-dark(#b8140b, #ff8178);
+  /* Chart colours, validated for colour-blind readers in both themes; keep the order. */
+  --rig-1: light-dark(#e8261c, #f4473c);
+  --rig-2: light-dark(#257de0, #338ced);
+  --rig-3: light-dark(#00a37f, #00a888);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+@layer base {
+  body { background: var(--page); color: var(--ink); font-size: 16px; line-height: 1.55; }
+  h1, h2, h3 {
+    font-family: var(--font-display); font-weight: 900; font-stretch: 58%;
+    line-height: 0.96; letter-spacing: 0.012em; text-wrap: balance;
+  }
+  a { text-decoration: underline; text-underline-offset: 3px; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--rig-2); outline-offset: 2px; }
+}
+
+@layer components {
+  .wrap { max-width: 1320px; margin-inline: auto; padding-inline: clamp(16px, 3vw, 40px); }
+
+  /* Red and black blocks look the same in both themes. */
+  .on-red { --page: var(--red); --ink: var(--black); --soft: color-mix(in srgb, var(--black) 90%, transparent); background: var(--red); color: var(--black); }
+  .on-black { --page: #0c0a0b; --ink: #ffffff; --line: #3a3637; --soft: color-mix(in srgb, #fff 72%, transparent); color-scheme: dark; background: #0c0a0b; color: #fff; }
+
+  /* Film grain, just enough to stop the flat red looking digital. */
+  .grain { position: relative; isolation: isolate; }
+  .grain::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .3; mix-blend-mode: multiply;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .big { font-family: var(--font-display); font-weight: 900; font-stretch: 62%; line-height: .9; font-variant-numeric: tabular-nums; }
+  .wide { font-stretch: 150%; letter-spacing: -0.02em; }
+
+  @media (max-width: 480px) { h1 .wide { font-stretch: 112%; } }
+
+  /* Slats: the shape that repeats. As a rule between blocks, a bar, or a slider track. */
+  .slats { background: repeating-linear-gradient(90deg, currentColor 0 7px, transparent 7px 10px); }
+
+  .control {
+    width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; font-size: 16px;
+    background: var(--page); color: var(--ink); border: 1px solid var(--soft); border-radius: 0;
+  }
+  .btn { min-height: 44px; padding: 8px 16px; font-weight: 600; border: 2px solid var(--ink); background: transparent; color: var(--ink); }
+  .btn:hover, .btn-solid { background: var(--ink); color: var(--page); }
+  .btn-solid:hover { background: transparent; color: var(--ink); }
+  .link { min-height: 24px; text-decoration: underline; text-underline-offset: 3px; }
+
+  input[type='range'] { appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
+  input[type='range']::-webkit-slider-runnable-track { height: 16px; background: repeating-linear-gradient(90deg, var(--soft) 0 3px, transparent 3px 8px); }
+  input[type='range']::-moz-range-track { height: 16px; background: repeating-linear-gradient(90deg, var(--soft) 0 3px, transparent 3px 8px); }
+  input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; height: 32px; margin-top: -8px; border-radius: 0; background: var(--red); border: 2px solid var(--ink); }
+  input[type='range']::-moz-range-thumb { box-sizing: border-box; width: 14px; height: 32px; border-radius: 0; background: var(--red); border: 2px solid var(--ink); }
+}
