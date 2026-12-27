@@ -1,11 +1,11 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { formatScenario, type Scenario } from '../state/scenario'
 import { useOpenScenario } from '../router'
 import { useTween } from '../motion'
 
 /** A number that glides to its new value. Screen readers only get the final one. */
-export function Tween({ value, from, ms, format }: { value: number; from?: number; ms?: number; format: (n: number) => string }) {
-  const shown = useTween(value, from, ms)
+export function Tween({ value, format }: { value: number; format: (n: number) => string }) {
+  const shown = useTween(value)
   return (
     <>
       <span aria-hidden="true">{format(shown)}</span>
@@ -15,13 +15,12 @@ export function Tween({ value, from, ms, format }: { value: number; from?: numbe
 }
 
 /** A link that opens the simulator on a setup. It is a real address, so a new tab works too. */
-export function ScenarioLink({ scenario, className, style, label, children }: { scenario: Scenario; className?: string; style?: CSSProperties; label?: string; children: ReactNode }) {
+export function ScenarioLink({ scenario, className, label, children }: { scenario: Scenario; className?: string; label?: string; children: ReactNode }) {
   const open = useOpenScenario()
   return (
     <a
       href={`${formatScenario(scenario)}#simulator`}
       className={className}
-      style={style}
       aria-label={label}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey) return

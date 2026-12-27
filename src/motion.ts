@@ -1,13 +1,20 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 
-export const prefersStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+export const prefersStill = () => reduced.matches
+
+/** The same, but follows the setting if it changes while the page is open. */
+export const useStill = () => useSyncExternalStore((changed) => {
+  reduced.addEventListener('change', changed)
+  return () => reduced.removeEventListener('change', changed)
+}, prefersStill)
 
 /**
  * Follows a number smoothly. Moves on a log scale when both ends allow it, because
  * speeds here span four orders of magnitude.
  */
-export function useTween(target: number, from = target, ms = 600): number {
-  const [value, setValue] = useState(prefersStill() ? target : from)
+export function useTween(target: number, ms = 600): number {
+  const [value, setValue] = useState(target)
   const shown = useRef(value)
   useEffect(() => {
     const start = shown.current
@@ -31,13 +38,13 @@ export function useTween(target: number, from = target, ms = 600): number {
   return value
 }
 
-/** True while the element is on screen. */
-export function useOnScreen(ref: RefObject<Element | null>): boolean {
+/** True while at least this share of the element is on screen. */
+export function useOnScreen(ref: RefObject<Element | null>, share = 0.25): boolean {
   const [on, setOn] = useState(false)
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setOn(entry!.isIntersecting), { threshold: 0.25 })
+    const observer = new IntersectionObserver(([entry]) => setOn(entry!.isIntersecting), { threshold: share })
     observer.observe(ref.current!)
     return () => observer.disconnect()
-  }, [ref])
+  }, [ref, share])
   return on
 }

@@ -63,11 +63,8 @@ export function LiveCount({ count }: { count: number | null }) {
   if (count === null) return null
   return (
     <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
-      <span className="relative size-2.5" aria-hidden="true">
-        <span className="pulse absolute inset-0 rounded-full bg-lit" />
-        <span className="absolute inset-0 rounded-full bg-lit" />
-      </span>
-      {count === 1 ? 'Just you here now' : `${count.toLocaleString('en-US')} people here now`}
+      <span className="pulse size-2 rounded-full bg-work" aria-hidden="true" />
+      {count === 1 ? '1 here now' : `${count.toLocaleString('en-US')} here now`}
     </span>
   )
 }
