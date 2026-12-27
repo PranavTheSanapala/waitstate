@@ -30,7 +30,7 @@ export function Comparison({ results }: { results: RigResult[] }) {
         <table className="w-full min-w-[720px] border-collapse text-left tabular-nums">
           <thead>
             <tr className="border-b border-line align-bottom">
-              {['Hardware', 'Memory', 'Bandwidth', 'Most users', 'Total tok/s', 'Compute idle', 'Limited by', 'Balance point'].map((h) => (
+              {['Hardware', 'Memory', 'Bandwidth', 'Most users', 'Total tok/s', 'Waiting', 'Limited by', 'Balance point'].map((h) => (
                 <th key={h} scope="col" className="mono py-2 pr-4 font-normal text-soft">{h}</th>
               ))}
             </tr>
@@ -46,7 +46,7 @@ export function Comparison({ results }: { results: RigResult[] }) {
                   <td className="py-3 pr-4">{spec(r.hardware.bandwidth * chips)}/s</td>
                   <td className="py-3 pr-4">{e.maxUsers === Infinity ? 'No limit' : num(e.maxUsers)}</td>
                   <td className="py-3 pr-4">{e.fits ? num(e.tokensPerSecondTotal) : '–'}</td>
-                  <td className="py-3 pr-4">{e.fits ? percent(1 - e.computeUtilization) : '–'}</td>
+                  <td className="py-3 pr-4">{e.fits ? percent(1 - e.computingShare) : '–'}</td>
                   <td className="py-3 pr-4">{e.fits ? (e.bound === 'memory' ? 'Memory' : 'Compute') : 'Capacity'}</td>
                   <td className="py-3 pr-4">{num(e.ridge)} ops/byte</td>
                 </tr>

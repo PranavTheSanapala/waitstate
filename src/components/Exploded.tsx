@@ -14,7 +14,7 @@ export function Exploded() {
   const labels: Label[] = [
     { part: 'Compute', figure: flops(e.peakFlops), note: `${percent(e.computeUtilization)} of it in use`, from: [92, -204], side: 1 },
     { part: 'Memory', figure: `${spec(hw.memoryBytes)} of ${hw.memoryLabel}`, note: `${bytes(e.weightBytes + e.kvBytesPerUser)} filled by model and chat`, from: [-128, -126], side: -1 },
-    { part: 'The link between them', figure: `${spec(hw.bandwidth)}/s`, note: `${spec(e.effectiveBandwidth)}/s reached. This sets the pace.`, from: [144, -64], side: 1 },
+    { part: 'The link between them', figure: `${spec(hw.bandwidth)}/s`, note: `${bytes(e.effectiveBandwidth)}/s reached. Most of the wait.`, from: [144, -64], side: 1 },
   ]
   const layer = (i: number) => ({ className: 'apart', style: { transform: `translateY(${-LIFT[i]!}px)` } })
   const stacks = (x: number) => [-70, -16, 38].map((y) => <Stack key={y} x={x} y={y} w={32} d={32} layers={6} gap={6} />)
@@ -75,7 +75,7 @@ export function Exploded() {
         </dl>
       </div>
       <p className="mx-auto mt-8 max-w-[52ch] text-center">
-        The result is {num(e.tokensPerSecondPerUser)} tokens per second. Twice the compute would leave it there. Twice the memory speed would nearly double it.
+        The result is {num(e.tokensPerSecondPerUser)} tokens per second. With twice the compute it would be {num(1 / (e.stepSeconds - e.computeSeconds / 2))}. With twice the memory speed, {num(1 / (e.stepSeconds - e.memorySeconds / 2))}.
       </p>
       <p className="mt-2 text-center text-sm text-soft">Simplified drawing. One user, Llama 3.1 8B in FP8, estimated.</p>
     </div>

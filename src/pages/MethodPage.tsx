@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
 import { BATCH_SOURCE, FULL_LOAD_SOURCE, MEASURED_SOURCE } from '../engine/calibration'
-import { Measured, WORST_MISS } from '../components/Measured'
+import { FITTED, HELD_OUT, Measured, missOf } from '../components/Measured'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, USABLE_MEMORY } from '../engine/decode'
 import { percent } from '../format'
 
@@ -15,10 +15,16 @@ const FORMULAS: [ReactNode, ReactNode, string][] = [
 
 const CHAPTERS: Chapter[] = [
   {
-    id: 'measured', title: 'Against real measurements', figure: <Measured />,
+    id: 'measured', title: 'Against real measurements', figure: (
+      <div className="grid gap-10">
+        <div><h3 className="mb-4">Kept out of the tuning: Qwen3 8B on one H100</h3><Measured rows={HELD_OUT} /></div>
+        <div><h3 className="mb-4">Used for the tuning: one user on an H100 NVL</h3><Measured rows={FITTED} /></div>
+      </div>
+    ),
     body: <>
-      <p>The tests were <Out href={MEASURED_SOURCE}>run on an H100 NVL</Out> in 16-bit. The estimates land within {WORST_MISS}, but the model was tuned to these same tests, so this shows a good fit and not an independent check.</p>
-      <p>Other results played no part in the tuning. For <Out href={BATCH_SOURCE}>1 to 64 users on one H100</Out>, Qwen3 8B is within 5% and a small mixture-of-experts model within 30%. For <Out href={FULL_LOAD_SOURCE}>NVIDIA’s fully loaded servers</Out>, a 70B model on one or two GPUs is within 25%. So is a 31B model on Groq chips.</p>
+      <p>The fairest test uses results the model never saw. For <Out href={BATCH_SOURCE}>1 to 64 users on one H100</Out>, the estimates for Qwen3 8B land within {missOf(HELD_OUT)}. A small mixture-of-experts model is within 30%.</p>
+      <p>For <Out href={FULL_LOAD_SOURCE}>NVIDIA’s fully loaded servers</Out>, a 70B model on one or two GPUs is within 25%, and so is a 31B model on Groq chips.</p>
+      <p>The model was tuned on Llama 3.1 8B from the first source, one 32B run on four GPUs, and <Out href={MEASURED_SOURCE}>one-user tests on an H100 NVL</Out>. It matches the one-user tests within {missOf(FITTED)}, which shows a good fit and not an independent check.</p>
     </>,
   },
   {

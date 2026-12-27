@@ -20,7 +20,7 @@ export function Kitchen({ result }: { result: RigResult }) {
   const still = useStill()
   const sram = hardware.memoryKind === 'sram'
   const start = sram ? 250 : 118
-  const delivery = Math.max(0.04, Math.min(0.96, e.memorySeconds / e.stepSeconds))
+  const delivery = Math.max(0.04, Math.min(0.9, e.memorySeconds / e.stepSeconds))
   const cooking = Math.max(0.04, Math.min(1, e.computeSeconds / e.stepSeconds))
   // Real steps run from microseconds to seconds. Squeeze them into 1.4 to 7 s so
   // faster chips still look faster.
@@ -34,11 +34,12 @@ export function Kitchen({ result }: { result: RigResult }) {
     const runs = [
       van.current?.animate([
         { transform: at(start), opacity: 1, offset: 0 },
-        { transform: at(DOOR - 92), opacity: 1, offset: delivery },
+        { transform: at(start), opacity: 1, offset: 1 - delivery },
+        { transform: at(DOOR - 92), opacity: 1, offset: 0.97 },
         { transform: at(DOOR - 92), opacity: 1, offset: 0.985 },
         { transform: at(DOOR - 92), opacity: 0, offset: 1 },
       ], timing),
-      // Ingredients that arrived last step are cooked at the start of this one.
+      // The chef cooks what came last time, and only then does the van set off.
       pan.current?.animate([
         { transform: 'rotate(0deg)', offset: 0 },
         { transform: 'rotate(-14deg)', offset: cooking * 0.3 },
@@ -57,7 +58,7 @@ export function Kitchen({ result }: { result: RigResult }) {
     return () => runs.forEach((r) => r?.cancel())
   }, [duration, delivery, cooking, start, still])
 
-  const busy = e.computeUtilization
+  const busy = e.computingShare
   const chips = hardware.chipsPerUnit * result.rig.units
   const idleLanes = hardware.sharding === 'pipeline' ? Math.max(0, chips - workload.users) : 0
   const waitsOnMemory = e.bound === 'memory'
@@ -142,6 +143,7 @@ export function Kitchen({ result }: { result: RigResult }) {
         {waitsOnMemory
           ? <>Each token needs {seconds(e.memorySeconds)} of deliveries and {seconds(e.computeSeconds)} of cooking.</>
           : <>Deliveries take {seconds(e.memorySeconds)} per token, cooking takes {seconds(e.computeSeconds)}.</>}
+        {e.overheadSeconds > 0 && <> Getting started on each layer takes {seconds(e.overheadSeconds)} more.</>}
         {idleLanes > 0 && <> The rack is {chips} such kitchens in a line, and {idleLanes} of them have no order to cook with this few users.</>}
         {' '}Shown about {slowdown.toLocaleString('en-US')}× slower than real life.
       </figcaption>

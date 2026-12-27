@@ -46,7 +46,7 @@ export function Roofline({ results }: { results: RigResult[] }) {
   const px = (v: number) => M.left + ((Math.log10(v) - x0) / (x1 - x0)) * (width - M.left - M.right)
   const py = (tera: number) => height - M.bottom - ((Math.log10(tera) - y0) / (y1 - y0)) * (height - M.top - M.bottom)
 
-  const roofAt = (r: RigResult, x: number) => Math.min(r.estimate.peakFlops, r.estimate.effectiveBandwidth * x)
+  const roofAt = (r: RigResult, x: number) => Math.min(r.estimate.ridge * r.estimate.effectiveBandwidth, r.estimate.effectiveBandwidth * x)
   const roofPath = (r: RigResult) => {
     // Start each slope where it enters the plot, so low-bandwidth chips do not run below it.
     const from = Math.max(10 ** x0, (10 ** y0 * 1e12) / r.estimate.effectiveBandwidth)

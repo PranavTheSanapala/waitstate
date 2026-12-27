@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Mark } from '../brand/Mark'
-import { calculationsPerWeight, computeBoundAt } from '../engine/decode'
+import { calculationsPerWeight, computeBoundAt, type DecodeEstimate } from '../engine/decode'
 import { bytes, num, percent, QUANT_LABEL, seconds, tokens } from '../format'
 import { evaluate, formatScenario, type RigResult, type Scenario } from '../state/scenario'
 import { suggest } from '../suggestions'
@@ -29,6 +29,9 @@ function crossover(r: RigResult, s: Scenario): string {
 /** About three words for every four tokens. */
 const words = (rate: number) => `tokens per second, or about ${num(rate * 0.75)} words`
 
+/** Speed gained by halving one part of the step. */
+const gain = (e: DecodeEstimate, part: number) => percent(e.stepSeconds / (e.stepSeconds - part / 2) - 1)
+
 function Stat({ label, children, note, wide }: { label: string; children: ReactNode; note: string; wide?: boolean }) {
   return (
     <div className={`bg-white p-4 sm:p-5 ${wide ? 'col-span-2' : ''}`}>
@@ -43,7 +46,7 @@ function Stat({ label, children, note, wide }: { label: string; children: ReactN
 
 /** One token's time, drawn in slats. The blue ones are the chip computing. */
 function TimeStrip({ result: { estimate: e } }: { result: RigResult }) {
-  const busy = e.computeUtilization
+  const busy = e.computingShare
   const sweep = Math.min(6000, Math.max(900, 3000 + 1000 * Math.log10(e.stepSeconds / 0.003)))
   return (
     <div className="border-t border-line p-4 sm:p-5">
@@ -101,7 +104,7 @@ export function Workbench({ scenario, onChange }: { scenario: Scenario; onChange
         <div className="mr-auto min-w-0 py-1.5">
           <h2 ref={title} tabIndex={-1} className="truncate text-base! leading-normal! font-medium! tracking-normal! outline-none">{name}</h2>
           {/* On phones the controls are far from the figures, so the answer travels with the title. */}
-          <p className="truncate text-sm text-soft lg:hidden" aria-hidden="true">{e.fits ? `${num(e.tokensPerSecondPerUser)} tok/s, waiting ${percent(1 - e.computeUtilization)}` : 'Doesn’t fit'}</p>
+          <p className="truncate text-sm text-soft lg:hidden" aria-hidden="true">{e.fits ? `${num(e.tokensPerSecondPerUser)} tok/s, waiting ${percent(1 - e.computingShare)}` : 'Doesn’t fit'}</p>
         </div>
         <CopyLink query={formatScenario(scenario)} />
       </div>
@@ -118,8 +121,8 @@ export function Workbench({ scenario, onChange }: { scenario: Scenario; onChange
                     <Stat label={`All ${scenario.users} users`} note="tokens per second"><Tween value={e.tokensPerSecondTotal} format={num} /></Stat>
                   </>
                 )}
-                <Stat label="Waiting" note="of the time, the chip sits idle"><Tween value={1 - e.computeUtilization} format={percent} /></Stat>
-                <Stat label="Limited by" note={e.bound === 'memory' ? 'Faster math would add nothing' : 'Faster memory would add nothing'}>{e.bound === 'memory' ? 'Memory' : 'Compute'}</Stat>
+                <Stat label="Waiting" note="of the time, the chip sits idle"><Tween value={1 - e.computingShare} format={percent} /></Stat>
+                <Stat label="Limited by" note={e.bound === 'memory' ? `Twice the compute adds ${gain(e, e.computeSeconds)}` : `Twice the memory speed adds ${gain(e, e.memorySeconds)}`}>{e.bound === 'memory' ? 'Memory' : 'Compute'}</Stat>
               </dl>
               <TimeStrip result={main} />
             </>

@@ -58,6 +58,8 @@ export interface DecodeEstimate {
   memorySeconds: number
   computeSeconds: number
   overheadSeconds: number
+  /** Share of the step spent computing. The rest is waiting. */
+  computingShare: number
   tokensPerSecondPerUser: number
   tokensPerSecondTotal: number
 
@@ -144,6 +146,7 @@ export function estimateDecode(w: Workload): DecodeEstimate {
     memorySeconds,
     computeSeconds,
     overheadSeconds,
+    computingShare: computeSeconds / stepSeconds,
     tokensPerSecondPerUser: 1 / stepSeconds,
     tokensPerSecondTotal: users / stepSeconds,
     bound: computeSeconds >= memorySeconds ? 'compute' : 'memory',

@@ -58,7 +58,7 @@ function ShareTheVan() {
       </label>
       <Meter label="Tokens per second, everyone together" value={<Tween value={e.tokensPerSecondTotal} format={num} />} share={e.tokensPerSecondTotal / at(MOST).tokensPerSecondTotal} lit />
       <Meter label="Tokens per second, each person" value={<Tween value={e.tokensPerSecondPerUser} format={num} />} share={e.tokensPerSecondPerUser / at(1).tokensPerSecondPerUser} />
-      <Meter label="Time the chip spends computing" value={<Tween value={e.computeUtilization} format={percent} />} share={e.computeUtilization} lit />
+      <Meter label="Time the chip spends computing" value={<Tween value={e.computingShare} format={percent} />} share={e.computingShare} lit />
     </div>
   )
 }
@@ -122,7 +122,7 @@ const CHAPTERS: Chapter[] = [
     id: 'chef', title: 'The chef is quick, the van is slow', figure: <Kitchen result={gpu} />, note: 'Llama 3.1 8B in FP8 on one H100, one user.',
     body: <>
       <p>Picture the chip as a chef and its memory as a grocery van. In the time one weight takes to arrive, an H100 could do about {num(calculationsPerWeight(findHardware('h100')!, 'fp8'))} calculations. Writing for one person needs two.</p>
-      <p>So the chef cooks for a moment and then stands at the door. A faster chef changes nothing.</p>
+      <p>So the chef cooks for a moment and then stands at the door. A faster chef would barely change the wait.</p>
     </>,
   },
   {

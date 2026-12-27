@@ -4,7 +4,7 @@ import { ScenarioLink } from '../components/bits'
 import { Exploded } from '../components/Exploded'
 import { BitsIcon, CardIcon, PeopleIcon, StackIcon } from '../components/iso'
 import { Light } from '../components/Light'
-import { Measured, WORST_MISS } from '../components/Measured'
+import { FITTED, HELD_OUT, Measured, missOf } from '../components/Measured'
 import { Reveal } from '../components/Reveal'
 import { Ticker } from '../components/Shell'
 import { Steps, useSteps } from '../components/Steps'
@@ -115,7 +115,7 @@ const CASES: Case[] = [
 ]
 
 const FAQ: [string, ReactNode][] = [
-  ['How accurate is it?', <>For one user on an H100, estimates land within {WORST_MISS} of published tests, which were also used to tune the model. Many users and several GPUs are rougher. <a className="link" href="#method">The math page</a> shows the comparison.</>],
+  ['How accurate is it?', <>For 1 to 64 users on one H100, estimates land within {missOf([...HELD_OUT, ...FITTED])} of published tests of ordinary models. Several GPUs, mixture-of-experts models and other vendors’ chips are rougher. <a className="link" href="#method">The math page</a> shows the comparison.</>],
   ['Why doesn’t adding users always keep the chip busy?', 'Everyone shares one read of the weights, but each chat has a history that must be read separately for every token. With long chats, those histories fill the link before the chip runs out of compute.'],
   ['Can I use a model that isn’t listed?', `Yes. Choose “Custom size” and set any size from ${CUSTOM_MIN_B} to ${CUSTOM_MAX_B} billion parameters. It is treated as a standard dense model, so its chat-history size is an estimate.`],
   ['Why isn’t the Groq rack millions of tokens per second?', `Dividing the rack’s total memory speed by the model size gives that figure, but one user’s token visits the ${CHIPS_PER_RACK} chips one after another. It moves at the speed of a single chip.`],
@@ -165,11 +165,11 @@ export function Home({ scenario, onChange }: { scenario: Scenario; onChange: (pa
         <div>
           <Reveal text="Checked against real runs" className="max-w-[12ch]" />
           <p className="mt-5 max-w-[46ch] text-soft">
-            For one user, the estimates land within {WORST_MISS} of published tests on an H100. The model was also tuned on those tests, so treat this as a good fit and not as proof.
+            These tests played no part in tuning the model. One H100 answers 1 to 64 people with Qwen3 8B, and the estimates land within {missOf(HELD_OUT)}. Mixture-of-experts models and several GPUs are rougher.
           </p>
           <p className="mt-4"><a className="link" href="#method">See the math and what it leaves out</a></p>
         </div>
-        <Measured />
+        <Measured rows={HELD_OUT} />
       </section>
 
       <section className="wrap section grid gap-x-20 gap-y-8 pt-0! lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
