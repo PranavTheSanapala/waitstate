@@ -12,12 +12,18 @@ interface Props {
   onChange: (patch: Partial<Scenario>) => void
 }
 
+const HINT: Record<Precision, string> = {
+  fp16: 'Full quality, 2 bytes per weight',
+  fp8: 'Half the size, almost the same quality',
+  fp4: 'A quarter of the size, some quality lost',
+}
+
 function Field({ label, htmlFor, value, children }: { label: string; htmlFor: string; value?: string; children: ReactNode }) {
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between gap-3">
-        <label htmlFor={htmlFor} className="font-semibold">{label}</label>
-        {value && <span className="tabular-nums">{value}</span>}
+        <label htmlFor={htmlFor} className="font-medium">{label}</label>
+        {value && <span className="mono text-soft">{value}</span>}
       </div>
       {children}
     </div>
@@ -42,7 +48,7 @@ export function RigPicker({ rig, id, label, onChange }: { rig: Rig; id: string; 
       <select
         id={`${id}-units`}
         aria-label={`${label}: how many`}
-        className="control !w-20 flex-none"
+        className="control !w-[68px] flex-none"
         value={rig.units}
         onChange={(e) => onChange({ ...rig, units: Number(e.target.value) })}
       >
@@ -62,7 +68,7 @@ export function Controls({ scenario: s, onChange }: Props) {
     (best, step, i) => (Math.abs(step - s.context) < Math.abs(CONTEXT_STEPS[best]! - s.context) ? i : best), 0)
 
   return (
-    <form className="grid content-start gap-4" onSubmit={(e) => e.preventDefault()}>
+    <form className="grid content-start gap-3.5" onSubmit={(e) => e.preventDefault()}>
       <Field label="Model" htmlFor="model" value={custom ? `${billions}B` : undefined}>
         <select
           id="model"
@@ -90,11 +96,12 @@ export function Controls({ scenario: s, onChange }: Props) {
       </Field>
 
       <div>
-        <div className="mb-1 font-semibold" aria-hidden="true">Quantization</div>
+        <div className="mb-1 font-medium" aria-hidden="true">Quantization</div>
         <Segment
           name="quant" legend="Quantization" value={s.quant} onChange={(quant) => onChange({ quant })}
           options={(['fp16', 'fp8', 'fp4'] as Precision[]).map((q) => [q, QUANT_LABEL[q]] as const)}
         />
+        <p className="mt-1.5 text-sm text-soft">{HINT[s.quant]}</p>
       </div>
 
       <Field label="Hardware" htmlFor="gpu">
@@ -103,8 +110,8 @@ export function Controls({ scenario: s, onChange }: Props) {
       {s.rigs.slice(1).map((rig, i) => (
         <div key={i} className="grid gap-1">
           <div className="flex items-baseline justify-between">
-            <span className="font-semibold">Compared with</span>
-            <button type="button" className="link" onClick={() => onChange({ rigs: s.rigs.filter((_, j) => j !== i + 1) })}>
+            <span className="font-medium">Compared with</span>
+            <button type="button" className="link" onClick={() => { onChange({ rigs: s.rigs.filter((_, j) => j !== i + 1) }); document.getElementById('gpu')?.focus() }}>
               Remove
             </button>
           </div>
@@ -118,13 +125,14 @@ export function Controls({ scenario: s, onChange }: Props) {
           onClick={() => {
             const next = ['rubin', 'groq-rack', 'h100'].find((id) => !s.rigs.some((r) => r.hardwareId === id))!
             onChange({ rigs: [...s.rigs, { hardwareId: next, units: 1 }] })
+            document.getElementById('gpu')?.focus()
           }}
         >
-          Compare hardware
+          Add a chip to compare
         </button>
       )}
 
-      <Field label="Users at once (batch)" htmlFor="users" value={String(s.users)}>
+      <Field label="Users at once" htmlFor="users" value={String(s.users)}>
         <input
           id="users" type="range" min={0} max={stepFromUsers(MAX_USERS)} value={stepFromUsers(s.users)}
           aria-valuetext={`${s.users} users`}
@@ -139,8 +147,8 @@ export function Controls({ scenario: s, onChange }: Props) {
         />
       </Field>
 
-      <details>
-        <summary className="min-h-6 cursor-pointer font-semibold">Fine-tune</summary>
+      <details className="faq">
+        <summary className="flex min-h-11 items-center justify-between font-medium">Fine-tune</summary>
         <div className="mt-3">
           <Field label="Bandwidth really reached" htmlFor="efficiency" value={percent(efficiency)}>
             <input

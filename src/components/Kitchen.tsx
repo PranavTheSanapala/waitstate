@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { prefersStill } from '../motion'
+import { useStill } from '../motion'
 import { percent, seconds } from '../format'
 import type { RigResult } from '../state/scenario'
 import { Van } from './Van'
@@ -17,6 +17,7 @@ export function Kitchen({ result }: { result: RigResult }) {
   const hand = useRef<SVGGElement>(null)
   const steam = useRef<SVGGElement>(null)
 
+  const still = useStill()
   const sram = hardware.memoryKind === 'sram'
   const start = sram ? 250 : 118
   const delivery = Math.max(0.04, Math.min(0.96, e.memorySeconds / e.stepSeconds))
@@ -27,7 +28,7 @@ export function Kitchen({ result }: { result: RigResult }) {
   const slowdown = Number((duration / e.stepSeconds).toPrecision(2))
 
   useEffect(() => {
-    if (prefersStill()) return
+    if (still) return
     const timing = { duration: duration * 1000, iterations: Infinity }
     const at = (x: number) => `translate(${x}px, 0)`
     const runs = [
@@ -54,7 +55,7 @@ export function Kitchen({ result }: { result: RigResult }) {
       ], timing),
     ]
     return () => runs.forEach((r) => r?.cancel())
-  }, [duration, delivery, cooking, start])
+  }, [duration, delivery, cooking, start, still])
 
   const busy = e.computeUtilization
   const chips = hardware.chipsPerUnit * result.rig.units
@@ -63,34 +64,35 @@ export function Kitchen({ result }: { result: RigResult }) {
 
   return (
     <figure className="m-0">
-      <svg viewBox="0 0 720 300" className="block w-full" role="img"
+      <svg viewBox="0 18 720 270" className="block w-full" role="img"
         aria-label={`Memory drawn as a store and the chip as a chef. The chef cooks ${percent(busy)} of the time.`}>
-        <rect y="226" width="720" height="74" rx="12" fill="var(--raised)" />
+        <rect y="226" width="720" height="74" fill="#f1f0ec" />
+        <path d="M0 226h720" stroke="var(--ink)" strokeWidth="1.5" />
 
         {/* The store: stacked memory far away, or a pantry beside the stove. */}
         {sram ? (
           <g>
-            <rect x="180" y="86" width="104" height="140" rx="8" fill="var(--ink)" />
+            <rect x="180" y="86" width="104" height="140" rx="3" fill="#fff" stroke="var(--ink)" strokeWidth="1.5" />
             {[0, 1, 2].map((r) => [0, 1, 2].map((c) => (
-              <rect key={`${r}${c}`} x={190 + c * 30} y={96 + r * 42} width="24" height="30" rx="3" fill="var(--rig-1)" />
+              <rect key={`${r}${c}`} x={190 + c * 30} y={96 + r * 42} width="24" height="30" rx="2" fill="#e4e1da" />
             )))}
           </g>
         ) : (
           <g>
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <g key={i}>
-                <rect x="20" y={204 - i * 25} width="98" height="22" rx="4" fill="var(--ink)" />
-                <rect x="28" y={211 - i * 25} width="46" height="8" rx="2" fill="var(--rig-1)" />
+                <rect x="20" y={204 - i * 25} width="98" height="22" rx="2" fill="#fff" stroke="var(--ink)" strokeWidth="1.5" />
+                <rect x="28" y={211 - i * 25} width="46" height="8" rx="1" fill="#cfcac0" />
               </g>
             ))}
           </g>
         )}
-        <text x={sram ? 180 : 20} y={sram ? 72 : 66} fontSize="17" fontWeight="600" fill="var(--ink)">
+        <text x={sram ? 180 : 20} y={sram ? 72 : 66} fontSize="15" fontFamily="var(--font-mono)" fill="var(--ink)">
           {hardware.memoryLabel}
         </text>
 
         {/* The road. */}
-        <path d={`M20 262H${DOOR + 300}`} stroke="#fff" strokeWidth="4" strokeDasharray="18 14" />
+        <path d={`M20 262H${DOOR + 300}`} stroke="#bdb8ae" strokeWidth="2" strokeDasharray="18 14" />
 
         {/* The van carrying weights. */}
         <g ref={van} style={{ transform: `translate(${(start + DOOR - 92) / 2}px, 0)` }}>
@@ -98,41 +100,41 @@ export function Kitchen({ result }: { result: RigResult }) {
         </g>
 
         {/* The kitchen: awning, chef, stove. */}
-        <rect x={DOOR} y="40" width="308" height="186" rx="6" fill="#fff" />
+        <rect x={DOOR} y="40" width="308" height="186" fill="#fff" stroke="var(--ink)" strokeWidth="1.5" />
         {Array.from({ length: 11 }, (_, i) => (
-          <path key={i} d={`M${DOOR + i * 28} 26h28v24a14 14 0 0 1-28 0z`} fill={i % 2 ? '#dfe4ff' : 'var(--rig-1)'} />
+          <path key={i} d={`M${DOOR + i * 28} 26h28v24a14 14 0 0 1-28 0z`} fill={i % 2 ? '#fff' : '#2b2923'} stroke="var(--ink)" strokeWidth="1.5" />
         ))}
         {/* One order ticket per user, up to seven. */}
-        <path d="M530 84h156" stroke="var(--panel)" strokeWidth="4" strokeLinecap="round" />
+        <path d="M530 84h156" stroke="var(--ink)" strokeWidth="4" strokeLinecap="round" />
         {Array.from({ length: Math.min(7, workload.users) }, (_, i) => (
-          <path key={i} d={`M${535 + i * 21} 82h16v28l-4-4-4 4-4-4-4 4z`} fill="var(--rig-1)" />
+          <path key={i} d={`M${535 + i * 21} 82h16v28l-4-4-4 4-4-4-4 4z`} fill="#fff" stroke="var(--ink)" strokeWidth="1.5" />
         ))}
         {/* The clock turns once per step. */}
-        <circle cx="424" cy="104" r="19" fill="#fff" stroke="var(--panel)" strokeWidth="3" />
+        <circle cx="424" cy="104" r="19" fill="#fff" stroke="var(--ink)" strokeWidth="1.8" />
         <g ref={hand} style={{ transformOrigin: '424px 104px' }}>
-          <path d="M424 104v-12" stroke="var(--panel)" strokeWidth="3" strokeLinecap="round" />
+          <path d="M424 104v-12" stroke="var(--ink)" strokeWidth="1.8" strokeLinecap="round" />
         </g>
         <g>
-          <path d="M452 226v-52q0-28 34-28t34 28v52z" fill="#fff" stroke="var(--panel)" strokeWidth="3" />
-          <path d="M486 152v74" stroke="var(--panel)" strokeWidth="2" />
-          <circle cx="486" cy="124" r="21" fill="#e9b98f" stroke="var(--panel)" strokeWidth="3" />
-          <path d="M466 113q-15-7-7-20 7-11 18-5 9-10 20 0 13-4 17 7 4 12-8 18z" fill="#fff" stroke="var(--panel)" strokeWidth="3" strokeLinejoin="round" />
-          <circle cx="479" cy="125" r="2.4" fill="var(--panel)" />
-          <circle cx="494" cy="125" r="2.4" fill="var(--panel)" />
-          <path d="M480 134q6 4 12 0" fill="none" stroke="var(--panel)" strokeWidth="2" strokeLinecap="round" />
+          <path d="M452 226v-52q0-28 34-28t34 28v52z" fill="#fff" stroke="var(--ink)" strokeWidth="1.8" />
+          <path d="M486 152v74" stroke="var(--ink)" strokeWidth="2" />
+          <circle cx="486" cy="124" r="21" fill="#fff" stroke="var(--ink)" strokeWidth="1.8" />
+          <path d="M466 113q-15-7-7-20 7-11 18-5 9-10 20 0 13-4 17 7 4 12-8 18z" fill="#fff" stroke="var(--ink)" strokeWidth="1.8" strokeLinejoin="round" />
+          <circle cx="479" cy="125" r="2.4" fill="var(--ink)" />
+          <circle cx="494" cy="125" r="2.4" fill="var(--ink)" />
+          <path d="M480 134q6 4 12 0" fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" />
         </g>
-        <rect x="556" y="176" width="126" height="50" rx="5" fill="var(--panel)" />
+        <rect x="556" y="176" width="126" height="50" rx="5" fill="var(--ink)" />
         <circle cx="580" cy="202" r="6" fill="#fff" />
         <circle cx="602" cy="202" r="6" fill="#fff" />
         <rect x="622" y="192" width="48" height="22" rx="3" fill="#fff" />
         <g ref={steam}>
           {[602, 622, 642].map((x) => (
-            <path key={x} d={`M${x} 146q-8-9 0-18t0-18`} fill="none" stroke="#e8893f" strokeWidth="4" strokeLinecap="round" />
+            <path key={x} d={`M${x} 146q-8-9 0-18t0-18`} fill="none" stroke="var(--work)" strokeWidth="4" strokeLinecap="round" />
           ))}
         </g>
         <g ref={pan} style={{ transformOrigin: '560px 166px' }}>
-          <path d="M510 166h78" stroke="var(--panel)" strokeWidth="7" strokeLinecap="round" />
-          <path d="M582 158h80l-9 17h-62z" fill="var(--lit)" stroke="var(--panel)" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M510 166h78" stroke="var(--ink)" strokeWidth="7" strokeLinecap="round" />
+          <path d="M582 158h80l-9 17h-62z" fill="var(--work)" stroke="var(--ink)" strokeWidth="1.5" strokeLinejoin="round" />
         </g>
       </svg>
 

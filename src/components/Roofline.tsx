@@ -6,7 +6,7 @@ import type { RigResult } from '../state/scenario'
 const COLORS = ['var(--rig-1)', 'var(--rig-2)', 'var(--rig-3)']
 const M = { top: 34, right: 18, bottom: 52, left: 62 }
 
-const compact = (v: number) => (v >= 1000 ? `${v / 1000}K` : String(v))
+const compact = (v: number) => (v >= 1e6 ? `${v / 1e6}M` : v >= 1000 ? `${v / 1000}K` : String(v))
 const powers = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => 10 ** (lo + i))
 
 /** Where the workload lands as users are added, up to the memory limit. */
@@ -32,7 +32,7 @@ export function Roofline({ results }: { results: RigResult[] }) {
   }, [])
 
   const paths = useMemo(() => results.map(batchPath), [results])
-  const height = width < 560 ? 340 : 440
+  const height = width < 560 ? 320 : 400
 
   const xs = [...paths.flat().map((p) => p.x), ...results.flatMap((r) => [r.estimate.intensity, r.estimate.ridge * 4])]
   const ys = [
@@ -64,7 +64,7 @@ export function Roofline({ results }: { results: RigResult[] }) {
     <div>
       <div className="mb-2 flex flex-wrap gap-x-6 gap-y-1">
         {results.map((r, i) => (
-          <span key={i} className="inline-flex items-center gap-2 font-semibold">
+          <span key={i} className="inline-flex items-center gap-2 font-medium">
             <span className="size-3 rounded-[3px]" style={{ background: COLORS[i] }} />
             {r.label}
           </span>
@@ -84,19 +84,19 @@ export function Roofline({ results }: { results: RigResult[] }) {
             <g key={v}>
               <line x1={M.left} x2={width - M.right} y1={py(v)} y2={py(v)} stroke="var(--line)" />
               {i % ((y1 - y0) > 6 ? 2 : 1) === 0 && (
-                <text x={M.left - 8} y={py(v) + 4} textAnchor="end" fontSize="13" fill="var(--soft)">{compact(v)}</text>
+                <text x={M.left - 8} y={py(v) + 4} textAnchor="end" fontSize="12" fontFamily="var(--font-mono)" fill="var(--soft)">{compact(v)}</text>
               )}
             </g>
           ))}
           {powers(x0, x1).filter((_, i) => i % step === 0).map((v) => (
-            <text key={v} x={px(v)} y={height - M.bottom + 20} textAnchor="middle" fontSize="13" fill="var(--soft)">{compact(v)}</text>
+            <text key={v} x={px(v)} y={height - M.bottom + 20} textAnchor="middle" fontSize="12" fontFamily="var(--font-mono)" fill="var(--soft)">{compact(v)}</text>
           ))}
-          <text x="0" y="16" fontSize="13" fill="var(--soft)">Trillion operations per second</text>
-          <text x={width - M.right} y={height - 8} textAnchor="end" fontSize="13" fill="var(--soft)">Operations per byte read from memory</text>
+          <text x="0" y="16" fontSize="12" fontFamily="var(--font-mono)" fill="var(--soft)">Speed, in trillion operations per second</text>
+          <text x={width - M.right} y={height - 8} textAnchor="end" fontSize="12" fontFamily="var(--font-mono)" fill="var(--soft)">Work done per byte read</text>
 
           {hover !== null && <line x1={px(hover)} x2={px(hover)} y1={M.top} y2={height - M.bottom} stroke="var(--soft)" />}
           {results.map((r, i) => (
-            <path key={i} className="glide" d={roofPath(r)} style={{ d: `path("${roofPath(r)}")` } as CSSProperties} fill="none" stroke={COLORS[i]} strokeWidth="2.5" strokeLinejoin="round" />
+            <path key={i} className="glide" d={roofPath(r)} style={{ d: `path("${roofPath(r)}")` } as CSSProperties} fill="none" stroke={COLORS[i]} strokeWidth="2" strokeLinejoin="round" />
           ))}
           {results.map((_, i) => {
             if (paths[i]!.length === 0) return null
@@ -109,18 +109,18 @@ export function Roofline({ results }: { results: RigResult[] }) {
           {results.map((r, i) => r.estimate.fits && (
             <rect key={i} className="glide" x="-6" y="-14" width="12" height="28" rx="4"
               style={{ transform: `translate(${px(r.estimate.intensity)}px, ${py(r.estimate.achievedFlops / 1e12)}px)` }}
-              fill={COLORS[i]} stroke="var(--page)" strokeWidth="2" />
+              fill={COLORS[i]} stroke="#fff" strokeWidth="2" />
           ))}
         </svg>
         {hover !== null && (
           <div
-            className="pointer-events-none absolute top-8 z-10 rounded-lg border border-line bg-page px-3 py-2 text-sm shadow-lg"
-            style={px(hover) > width / 2 ? { right: width - px(hover) + 12 } : { left: px(hover) + 12 }}
+            className="pointer-events-none absolute top-8 z-10 rounded-lg border border-line bg-white px-3 py-2 text-sm shadow-lg"
+            style={width < 560 ? { left: 0, right: 0 } : px(hover) > width / 2 ? { right: width - px(hover) + 12 } : { left: px(hover) + 12 }}
           >
-            <div className="font-semibold">{num(hover)} operations per byte</div>
+            <div className="font-medium">{num(hover)} operations per byte</div>
             {results.map((r, i) => (
-              <div key={i} className="flex items-center gap-2 whitespace-nowrap">
-                <span className="size-2.5" style={{ background: COLORS[i] }} />
+              <div key={i} className="flex items-center gap-2 sm:whitespace-nowrap">
+                <span className="size-2.5 flex-none" style={{ background: COLORS[i] }} />
                 {r.label}: up to {flops(roofAt(r, hover))}, {hover < r.estimate.ridge ? 'memory' : 'compute'} limits
               </div>
             ))}

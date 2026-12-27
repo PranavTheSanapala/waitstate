@@ -13,11 +13,11 @@ export function Comparison({ results }: { results: RigResult[] }) {
           const e = r.estimate
           return (
             <div key={i} className="grid items-center gap-x-4 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)]">
-              <div className="font-semibold">{r.label}</div>
+              <div>{r.label}</div>
               {e.fits ? (
                 <div className="flex items-center gap-4">
-                  <div className="slats h-10 min-w-1.5" style={{ color: COLORS[i], width: `${(e.tokensPerSecondPerUser / best) * 66}%` }} />
-                  <span className="big whitespace-nowrap text-3xl"><Tween value={e.tokensPerSecondPerUser} format={num} /> <span className="text-xl text-soft">tok/s</span></span>
+                  <div className="min-w-0 flex-1"><div className="slats bar h-7 min-w-1.5" style={{ color: COLORS[i], width: `${(e.tokensPerSecondPerUser / best) * 100}%` }} /></div>
+                  <span className="num w-32 whitespace-nowrap text-2xl"><Tween value={e.tokensPerSecondPerUser} format={num} /> <span className="text-base tracking-normal text-soft">tok/s</span></span>
                 </div>
               ) : (
                 <div className="text-warn">Doesn’t fit. It needs {e.unitsNeeded} of them.</div>
@@ -26,12 +26,12 @@ export function Comparison({ results }: { results: RigResult[] }) {
           )
         })}
       </div>}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Every machine in numbers">
         <table className="w-full min-w-[720px] border-collapse text-left tabular-nums">
           <thead>
-            <tr className="border-b border-ink align-bottom">
+            <tr className="border-b border-line align-bottom">
               {['Hardware', 'Memory', 'Bandwidth', 'Most users', 'Total tok/s', 'Compute idle', 'Limited by', 'Balance point'].map((h) => (
-                <th key={h} scope="col" className="py-2 pr-4 font-semibold">{h}</th>
+                <th key={h} scope="col" className="mono py-2 pr-4 font-normal text-soft">{h}</th>
               ))}
             </tr>
           </thead>
@@ -41,7 +41,7 @@ export function Comparison({ results }: { results: RigResult[] }) {
               const chips = r.hardware.chipsPerUnit * r.rig.units
               return (
                 <tr key={i} className="border-b border-line">
-                  <th scope="row" className="py-3 pr-4 font-semibold">{r.label}</th>
+                  <th scope="row" className="py-3 pr-4 font-medium">{r.label}</th>
                   <td className="py-3 pr-4">{spec(r.hardware.memoryBytes * chips)}</td>
                   <td className="py-3 pr-4">{spec(r.hardware.bandwidth * chips)}/s</td>
                   <td className="py-3 pr-4">{e.maxUsers === Infinity ? 'No limit' : num(e.maxUsers)}</td>
