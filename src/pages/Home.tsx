@@ -115,7 +115,7 @@ const CASES: Case[] = [
 ]
 
 const FAQ: [string, ReactNode][] = [
-  ['How accurate is it?', <>For 1 to 64 users on one H100, estimates land within {missOf([...HELD_OUT, ...FITTED])} of published tests of ordinary models. Several GPUs, mixture-of-experts models and other vendors’ chips are rougher. <a className="link" href="#method">The math page</a> shows the comparison.</>],
+  ['How accurate is it?', <>For 1 to 64 users on one H100, estimates land within {missOf([...HELD_OUT, ...FITTED])} of published tests of ordinary models. Several GPUs, 4-bit formats and mixture-of-experts models are rougher, and the simulator shows a range for each. <a className="link" href="#method">The math page</a> shows the comparison.</>],
   ['Why doesn’t adding users always keep the chip busy?', 'Everyone shares one read of the weights, but each chat has a history that must be read separately for every token. With long chats, those histories fill the link before the chip runs out of compute.'],
   ['Can I use a model that isn’t listed?', `Yes. Choose “Custom size” and set any size from ${CUSTOM_MIN_B} to ${CUSTOM_MAX_B} billion parameters. It is treated as a standard dense model, so its chat-history size is an estimate.`],
   ['Why isn’t the Groq rack millions of tokens per second?', `Dividing the rack’s total memory speed by the model size gives that figure, but one user’s token visits the ${CHIPS_PER_RACK} chips one after another. It moves at the speed of a single chip.`],

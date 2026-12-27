@@ -7,8 +7,11 @@ they recognise. Take the first open item.
 ## Trust
 - [x] Speeds for many users and several GPUs checked against published results, and the model corrected (it was up to 19% fast at 64 users, 2x slow on a small mixture of experts)
 - [x] A chart of estimates against measurements at 1 to 64 users, on the page
-- [ ] Show a range instead of one number where the checks are weak: several GPUs, mixtures of experts, chips nobody has checked
-- [ ] Find measurements for the MI355X, RTX 4090, RTX 5090 and M4 Max, and check each. Mark the ones that have none
+- [x] Show a range instead of one number where the checks are weak: several GPUs, mixtures of experts, chips nobody has checked
+- [x] RTX 4090, RTX 5090 and M4 Max checked against llama.cpp results: within 7% in 16 bits, 2 to 55% too fast in 4 bits
+- [ ] Correct the 4-bit speeds. Real files hold 4.5 to 4.9 bits per weight, and that alone does not explain the miss
+- [ ] Find a usable MI355X result. AMD publishes only charts and ratios to a B200; InferenceX gives speeds per GPU without saying how many share the model
+- [ ] Two desktop cards under llama.cpp take turns, so the second adds no speed (4090: 54 tok/s on one, 53 on two). We assume they work together, as in vLLM. Let the user choose
 - [ ] A second source for the cost of sharing a model between chips: two engines differ by 3x on the only one we have
 
 ## Usefulness

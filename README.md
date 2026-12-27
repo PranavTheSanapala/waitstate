@@ -93,9 +93,17 @@ hold the model to every row below:
 | Llama 3.3 70B at full load, B200, 2 × H100, 2 × H200 ([NVIDIA](https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/developer-guide/perf-overview.md)) | no | 25% |
 | Qwen3 30B-A3B at full load, B200 | no | 35% |
 | A 31B model on Groq, one user | no | 25% |
+| 16-bit models on an RTX 4090 and M4 Max, one user, llama.cpp ([1](https://github.com/ggml-org/llama.cpp/discussions/4167), [2](https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference)) | no | 7% |
+| An 8-bit model on an M4 Max, one user, llama.cpp | no | 18% too fast |
+| 4-bit models on an RTX 4090, RTX 5090 and M4 Max, one user, llama.cpp ([1](https://github.com/ggml-org/llama.cpp/discussions/15013), [2](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | no | 2 to 55% too fast |
+| A 4-bit model on an H100, one user, llama.cpp | no | 97% too fast |
 
 The cost of sharing a model between chips is the weakest figure: two engines on the same four GPUs differed by 3×.
-AMD, Apple, gaming cards and Rubin have not been checked at all. Prompt processing and speculative decoding are left out.
+No usable result was found for the MI355X or Rubin. Prompt processing and speculative decoding are left out.
+
+So the simulator gives a range with every speed ([`src/engine/range.ts`](src/engine/range.ts)). It stretches the estimate by
+the worst misses on similar setups, never by less than 5%, and covers both measured costs of sharing a model. Chips with
+too few results get every miss in the table. It records past errors and is not a statistical interval.
 
 Hardware figures and their sources are in [`src/engine/hardware.ts`](src/engine/hardware.ts) and on the page.
 
