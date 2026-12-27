@@ -4,6 +4,7 @@ import { HARDWARE, type Precision } from '../engine/hardware'
 import { CUSTOM_MAX_B, CUSTOM_MIN_B, findModel, MODELS } from '../engine/models'
 import { percent, QUANT_LABEL, tokens } from '../format'
 import { CONTEXT_STEPS, MAX_RIGS, MAX_USERS, type Rig, type Scenario } from '../state/scenario'
+import { Segment } from './bits'
 import { stepFromUsers, usersFromStep } from '../state/usersSlider'
 
 interface Props {
@@ -88,17 +89,13 @@ export function Controls({ scenario: s, onChange }: Props) {
         )}
       </Field>
 
-      <fieldset>
-        <legend className="mb-1 font-semibold">Quantization</legend>
-        <div className="grid grid-cols-3 border border-soft">
-          {(['fp16', 'fp8', 'fp4'] as Precision[]).map((q) => (
-            <label key={q} className="flex min-h-11 cursor-pointer items-center justify-center border-l border-soft first:border-l-0 has-checked:bg-ink has-checked:text-page has-focus-visible:underline">
-              <input id={`quant-${q}`} className="sr-only" type="radio" name="quant" checked={s.quant === q} onChange={() => onChange({ quant: q })} />
-              {QUANT_LABEL[q]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <div>
+        <div className="mb-1 font-semibold" aria-hidden="true">Quantization</div>
+        <Segment
+          name="quant" legend="Quantization" value={s.quant} onChange={(quant) => onChange({ quant })}
+          options={(['fp16', 'fp8', 'fp4'] as Precision[]).map((q) => [q, QUANT_LABEL[q]] as const)}
+        />
+      </div>
 
       <Field label="Hardware" htmlFor="gpu">
         <RigPicker rig={s.rigs[0]!} id="gpu" label="Hardware" onChange={(r) => setRig(0, r)} />

@@ -4,9 +4,19 @@
 
 Pick a model, a number format, hardware and a number of users. Waitstate shows tokens per second, whether memory
 or compute is the limit, a live roofline chart, and an animated kitchen where the chef (the chip) waits for the
-grocery van (its memory). Everything runs in the browser: no sign-up, no server.
+grocery van (its memory). There is no sign-up, and every estimate is worked out in your browser.
 
 An H100 writing for one user with an 8B model does arithmetic about 0.3% of the time. The rest is waiting.
+
+## Pages
+
+| Address | What it is |
+|---|---|
+| `#home` | The short version, with three machines writing the same answer at their estimated speed |
+| `#simulator` | The tool: pick a setup, compare up to three machines, share the link |
+| `#learn` | Six interactive steps from "every word costs a full read" to on-chip memory |
+| `#hardware` | Every chip against every model, and the source of each figure |
+| `#method` | Formulas, estimates against published measurements, and what is left out |
 
 ## Run it
 
@@ -17,14 +27,22 @@ npm test         # engine, link and suggestion tests
 npm run build    # static site in dist/
 ```
 
-`dist/` is plain static files with relative paths, so any static host works.
+`dist/` is plain static files with relative paths, so any static host works, apart from the visitor count.
+
+### Live visitor count
+
+"3 people here now" is real, and needs the one piece of server code in the project, a Netlify Function
+(`netlify/functions/presence.mts`). Each open, visible tab checks in every 45 seconds under a random id. The function
+counts the ids seen in this minute or the last one, so someone who leaves drops out within two minutes. The id lives in
+session storage and identifies nobody; no address or cookie is stored. Where the function is missing, as on other
+hosts, in previews and in local development, the count is hidden.
 
 ## Links
 
 Every setup lives in the address, so a result can be shared:
 
 ```
-?model=70b&quant=fp8&gpu=2x-h100&vs=rubin,groq-rack&batch=16&ctx=4096
+?model=70b&quant=fp8&gpu=2x-h100&vs=rubin,groq-rack&batch=16&ctx=4096#simulator
 ```
 
 | Key | Values |
@@ -72,7 +90,9 @@ Hardware figures and their sources are in [`src/engine/hardware.ts`](src/engine/
 src/engine/      models, hardware, the decode model (no UI code)
 src/state/       the scenario and its link format
 src/brand/       the slat wall and the mark
-src/components/  controls, kitchen, roofline, comparison, method
+src/pages/       one file per page
+src/components/  controls, kitchen, roofline, comparison, token race, live count
+netlify/         the visitor count
 ```
 
 MIT licensed.

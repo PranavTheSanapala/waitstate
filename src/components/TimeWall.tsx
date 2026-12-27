@@ -3,7 +3,7 @@ import { createWall, type Wall, type WallView } from '../brand/wall'
 import { percent } from '../format'
 import type { RigResult } from '../state/scenario'
 
-/** One token's worth of chip time, cut into slats. White slats compute, black ones wait. */
+/** One token's worth of chip time, cut into slats. Lit slats compute, dark ones wait. */
 function toView({ estimate: e }: RigResult): WallView {
   const busy = e.fits ? e.computeUtilization : 0
   return {
@@ -35,7 +35,7 @@ export function TimeWall({ result }: { result: RigResult }) {
       role="img"
       aria-label={result.estimate.fits
         ? `A wall of slats showing the chip’s time for one token: ${percent(busy)} computing, ${percent(1 - busy)} waiting.`
-        : 'A wall of black slats: nothing is running.'}
+        : 'A wall of dark slats: nothing is running.'}
     />
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { prefersStill } from '../motion'
 import { percent, seconds } from '../format'
 import type { RigResult } from '../state/scenario'
 import { Van } from './Van'
@@ -26,7 +27,7 @@ export function Kitchen({ result }: { result: RigResult }) {
   const slowdown = Number((duration / e.stepSeconds).toPrecision(2))
 
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (prefersStill()) return
     const timing = { duration: duration * 1000, iterations: Infinity }
     const at = (x: number) => `translate(${x}px, 0)`
     const runs = [
@@ -64,22 +65,22 @@ export function Kitchen({ result }: { result: RigResult }) {
     <figure className="m-0">
       <svg viewBox="0 0 720 300" className="block w-full" role="img"
         aria-label={`Memory drawn as a store and the chip as a chef. The chef cooks ${percent(busy)} of the time.`}>
-        <rect y="226" width="720" height="74" fill="#2a2627" />
+        <rect y="226" width="720" height="74" rx="12" fill="var(--raised)" />
 
         {/* The store: stacked memory far away, or a pantry beside the stove. */}
         {sram ? (
           <g>
-            <rect x="180" y="86" width="104" height="140" fill="var(--ink)" />
+            <rect x="180" y="86" width="104" height="140" rx="8" fill="var(--ink)" />
             {[0, 1, 2].map((r) => [0, 1, 2].map((c) => (
-              <rect key={`${r}${c}`} x={190 + c * 30} y={96 + r * 42} width="24" height="30" fill="var(--red)" />
+              <rect key={`${r}${c}`} x={190 + c * 30} y={96 + r * 42} width="24" height="30" rx="3" fill="var(--rig-1)" />
             )))}
           </g>
         ) : (
           <g>
             {[0, 1, 2, 3, 4, 5].map((i) => (
               <g key={i}>
-                <rect x="20" y={204 - i * 25} width="98" height="22" fill="var(--ink)" />
-                <rect x="28" y={211 - i * 25} width="46" height="8" fill="var(--red)" />
+                <rect x="20" y={204 - i * 25} width="98" height="22" rx="4" fill="var(--ink)" />
+                <rect x="28" y={211 - i * 25} width="46" height="8" rx="2" fill="var(--rig-1)" />
               </g>
             ))}
           </g>
@@ -97,41 +98,41 @@ export function Kitchen({ result }: { result: RigResult }) {
         </g>
 
         {/* The kitchen: awning, chef, stove. */}
-        <rect x={DOOR} y="40" width="308" height="186" fill="#fff" />
+        <rect x={DOOR} y="40" width="308" height="186" rx="6" fill="#fff" />
         {Array.from({ length: 11 }, (_, i) => (
-          <path key={i} d={`M${DOOR + i * 28} 26h28v24a14 14 0 0 1-28 0z`} fill={i % 2 ? '#0c0a0b' : 'var(--red)'} />
+          <path key={i} d={`M${DOOR + i * 28} 26h28v24a14 14 0 0 1-28 0z`} fill={i % 2 ? '#dfe4ff' : 'var(--rig-1)'} />
         ))}
         {/* One order ticket per user, up to seven. */}
-        <path d="M530 84h156" stroke="#0c0a0b" strokeWidth="4" strokeLinecap="round" />
+        <path d="M530 84h156" stroke="var(--panel)" strokeWidth="4" strokeLinecap="round" />
         {Array.from({ length: Math.min(7, workload.users) }, (_, i) => (
-          <path key={i} d={`M${535 + i * 21} 82h16v28l-4-4-4 4-4-4-4 4z`} fill="var(--red)" />
+          <path key={i} d={`M${535 + i * 21} 82h16v28l-4-4-4 4-4-4-4 4z`} fill="var(--rig-1)" />
         ))}
         {/* The clock turns once per step. */}
-        <circle cx="424" cy="104" r="19" fill="#fff" stroke="#0c0a0b" strokeWidth="3" />
+        <circle cx="424" cy="104" r="19" fill="#fff" stroke="var(--panel)" strokeWidth="3" />
         <g ref={hand} style={{ transformOrigin: '424px 104px' }}>
-          <path d="M424 104v-12" stroke="#0c0a0b" strokeWidth="3" strokeLinecap="round" />
+          <path d="M424 104v-12" stroke="var(--panel)" strokeWidth="3" strokeLinecap="round" />
         </g>
         <g>
-          <path d="M452 226v-52q0-28 34-28t34 28v52z" fill="#fff" stroke="#0c0a0b" strokeWidth="3" />
-          <path d="M486 152v74" stroke="#0c0a0b" strokeWidth="2" />
-          <circle cx="486" cy="124" r="21" fill="#e9b98f" stroke="#0c0a0b" strokeWidth="3" />
-          <path d="M466 113q-15-7-7-20 7-11 18-5 9-10 20 0 13-4 17 7 4 12-8 18z" fill="#fff" stroke="#0c0a0b" strokeWidth="3" strokeLinejoin="round" />
-          <circle cx="479" cy="125" r="2.4" fill="#121a15" />
-          <circle cx="494" cy="125" r="2.4" fill="#121a15" />
-          <path d="M480 134q6 4 12 0" fill="none" stroke="#121a15" strokeWidth="2" strokeLinecap="round" />
+          <path d="M452 226v-52q0-28 34-28t34 28v52z" fill="#fff" stroke="var(--panel)" strokeWidth="3" />
+          <path d="M486 152v74" stroke="var(--panel)" strokeWidth="2" />
+          <circle cx="486" cy="124" r="21" fill="#e9b98f" stroke="var(--panel)" strokeWidth="3" />
+          <path d="M466 113q-15-7-7-20 7-11 18-5 9-10 20 0 13-4 17 7 4 12-8 18z" fill="#fff" stroke="var(--panel)" strokeWidth="3" strokeLinejoin="round" />
+          <circle cx="479" cy="125" r="2.4" fill="var(--panel)" />
+          <circle cx="494" cy="125" r="2.4" fill="var(--panel)" />
+          <path d="M480 134q6 4 12 0" fill="none" stroke="var(--panel)" strokeWidth="2" strokeLinecap="round" />
         </g>
-        <rect x="556" y="176" width="126" height="50" fill="#0c0a0b" />
+        <rect x="556" y="176" width="126" height="50" rx="5" fill="var(--panel)" />
         <circle cx="580" cy="202" r="6" fill="#fff" />
         <circle cx="602" cy="202" r="6" fill="#fff" />
-        <rect x="622" y="192" width="48" height="22" fill="#fff" />
+        <rect x="622" y="192" width="48" height="22" rx="3" fill="#fff" />
         <g ref={steam}>
           {[602, 622, 642].map((x) => (
-            <path key={x} d={`M${x} 146q-8-9 0-18t0-18`} fill="none" stroke="#0c0a0b" strokeWidth="4" strokeLinecap="round" />
+            <path key={x} d={`M${x} 146q-8-9 0-18t0-18`} fill="none" stroke="#e8893f" strokeWidth="4" strokeLinecap="round" />
           ))}
         </g>
         <g ref={pan} style={{ transformOrigin: '560px 166px' }}>
-          <path d="M510 166h78" stroke="#0c0a0b" strokeWidth="7" strokeLinecap="round" />
-          <path d="M582 158h80l-9 17h-62z" fill="var(--red)" />
+          <path d="M510 166h78" stroke="var(--panel)" strokeWidth="7" strokeLinecap="round" />
+          <path d="M582 158h80l-9 17h-62z" fill="var(--lit)" stroke="var(--panel)" strokeWidth="3" strokeLinejoin="round" />
         </g>
       </svg>
 

@@ -1,4 +1,5 @@
 import { num, percent, spec } from '../format'
+import { Tween } from './bits'
 import type { RigResult } from '../state/scenario'
 
 const COLORS = ['var(--rig-1)', 'var(--rig-2)', 'var(--rig-3)']
@@ -15,8 +16,8 @@ export function Comparison({ results }: { results: RigResult[] }) {
               <div className="font-semibold">{r.label}</div>
               {e.fits ? (
                 <div className="flex items-center gap-4">
-                  <div className="slats h-11 min-w-1.5" style={{ color: COLORS[i], width: `${(e.tokensPerSecondPerUser / best) * 66}%` }} />
-                  <span className="big whitespace-nowrap text-3xl">{num(e.tokensPerSecondPerUser)} <span className="text-xl">tok/s</span></span>
+                  <div className="slats h-10 min-w-1.5" style={{ color: COLORS[i], width: `${(e.tokensPerSecondPerUser / best) * 66}%` }} />
+                  <span className="big whitespace-nowrap text-3xl"><Tween value={e.tokensPerSecondPerUser} format={num} /> <span className="text-xl text-soft">tok/s</span></span>
                 </div>
               ) : (
                 <div className="text-warn">Doesn’t fit. It needs {e.unitsNeeded} of them.</div>

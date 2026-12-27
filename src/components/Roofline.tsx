@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { estimateDecode } from '../engine/decode'
 import { flops, num } from '../format'
 import type { RigResult } from '../state/scenario'
@@ -65,11 +65,11 @@ export function Roofline({ results }: { results: RigResult[] }) {
       <div className="mb-2 flex flex-wrap gap-x-6 gap-y-1">
         {results.map((r, i) => (
           <span key={i} className="inline-flex items-center gap-2 font-semibold">
-            <span className="size-3" style={{ background: COLORS[i] }} />
+            <span className="size-3 rounded-[3px]" style={{ background: COLORS[i] }} />
             {r.label}
           </span>
         ))}
-        <span className="text-soft">Line: the ceiling. Slat: your setup. Pale band: where it moves as you add users.</span>
+        <span className="text-soft">Line: the ceiling. Marker: your setup. Pale band: where it moves as you add users.</span>
       </div>
       <div
         ref={box}
@@ -96,20 +96,25 @@ export function Roofline({ results }: { results: RigResult[] }) {
 
           {hover !== null && <line x1={px(hover)} x2={px(hover)} y1={M.top} y2={height - M.bottom} stroke="var(--soft)" />}
           {results.map((r, i) => (
-            <path key={i} d={roofPath(r)} fill="none" stroke={COLORS[i]} strokeWidth="2.5" strokeLinejoin="round" />
+            <path key={i} className="glide" d={roofPath(r)} style={{ d: `path("${roofPath(r)}")` } as CSSProperties} fill="none" stroke={COLORS[i]} strokeWidth="2.5" strokeLinejoin="round" />
           ))}
-          {results.map((_, i) => paths[i]!.length > 0 && (
-            <path key={i} d={paths[i]!.map((p, j) => `${j ? 'L' : 'M'}${px(p.x)} ${py(p.y / 1e12)}`).join('')}
-              fill="none" stroke={COLORS[i]} strokeWidth="9" opacity=".28" strokeLinecap="round" strokeLinejoin="round" />
-          ))}
+          {results.map((_, i) => {
+            if (paths[i]!.length === 0) return null
+            const d = paths[i]!.map((p, j) => `${j ? 'L' : 'M'}${px(p.x)} ${py(p.y / 1e12)}`).join('')
+            return (
+              <path key={i} className="glide" d={d} style={{ d: `path("${d}")` } as CSSProperties}
+                fill="none" stroke={COLORS[i]} strokeWidth="9" opacity=".28" strokeLinecap="round" strokeLinejoin="round" />
+            )
+          })}
           {results.map((r, i) => r.estimate.fits && (
-            <rect key={i} x={px(r.estimate.intensity) - 5} y={py(r.estimate.achievedFlops / 1e12) - 13} width="10" height="26"
+            <rect key={i} className="glide" x="-6" y="-14" width="12" height="28" rx="4"
+              style={{ transform: `translate(${px(r.estimate.intensity)}px, ${py(r.estimate.achievedFlops / 1e12)}px)` }}
               fill={COLORS[i]} stroke="var(--page)" strokeWidth="2" />
           ))}
         </svg>
         {hover !== null && (
           <div
-            className="pointer-events-none absolute top-8 z-10 border-2 border-ink bg-page px-3 py-2 text-sm shadow-md"
+            className="pointer-events-none absolute top-8 z-10 rounded-lg border border-line bg-page px-3 py-2 text-sm shadow-lg"
             style={px(hover) > width / 2 ? { right: width - px(hover) + 12 } : { left: px(hover) + 12 }}
           >
             <div className="font-semibold">{num(hover)} operations per byte</div>
