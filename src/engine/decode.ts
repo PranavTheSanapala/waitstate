@@ -10,12 +10,24 @@ export const KV_BYTES = 2
 export const USABLE_MEMORY = 0.92
 
 /**
- * Share of peak bandwidth that decode really gets. Fitted to one-user H100 NVL
- * measurements (arXiv 2609.12923); see test/calibration.test.ts. The dense value
- * agrees across four points, the MoE value rests on a single one.
+ * Four figures fitted to published vLLM measurements, listed in calibration.ts
+ * with the ones held back to check them.
+ *
+ * A step is the time to read memory, plus the time to compute, plus a fixed cost
+ * per layer. Taking only the slower of the first two is the textbook roofline, but
+ * within a layer the reads and the arithmetic hardly overlap: it came out up to 19%
+ * too fast with 64 users.
  */
-export const DENSE_EFFICIENCY = 0.8
-export const MOE_EFFICIENCY = 0.4
+export const BANDWIDTH_EFFICIENCY = 0.88
+export const COMPUTE_EFFICIENCY = 0.8
+/** Starting kernels and moving on to the next layer. Routing to experts costs more. */
+export const DENSE_LAYER_SECONDS = 20e-6
+export const MOE_LAYER_SECONDS = 60e-6
+/**
+ * Chips that share every layer swap results twice per layer. Between what two
+ * engines needed on four H100s, 32 and 113 microseconds, so the weakest figure here.
+ */
+export const SPLIT_LAYER_SECONDS = 70e-6
 
 export interface Workload {
   model: ModelSpec
@@ -26,7 +38,7 @@ export interface Workload {
   users: number
   /** Tokens already in each user's conversation. 0 leaves the KV cache out. */
   context: number
-  /** Overrides the calibrated bandwidth efficiency (0 to 1). */
+  /** Overrides the share of rated bandwidth reached (0 to 1). */
   efficiency?: number
 }
 
@@ -42,9 +54,10 @@ export interface DecodeEstimate {
 
   /** Time for every user to get one more token, in seconds. */
   stepSeconds: number
-  /** The two halves of a step. They overlap, so the longer one sets the pace. */
+  /** What a step is made of. The three add up to it. */
   memorySeconds: number
   computeSeconds: number
+  overheadSeconds: number
   tokensPerSecondPerUser: number
   tokensPerSecondTotal: number
 
@@ -83,12 +96,10 @@ export function flopsPerToken(m: ModelSpec, context: number): number {
   return 2 * m.activeParams + 4 * m.layers * m.heads * m.headDim * context
 }
 
-export const defaultEfficiency = (m: ModelSpec): number => (m.moe ? MOE_EFFICIENCY : DENSE_EFFICIENCY)
-
 export function estimateDecode(w: Workload): DecodeEstimate {
   const { model, hardware: hw, users, context } = w
   const chips = hw.chipsPerUnit * w.units
-  const efficiency = w.efficiency ?? defaultEfficiency(model)
+  const efficiency = w.efficiency ?? BANDWIDTH_EFFICIENCY
   const precision = computePrecision(hw, w.quant)
   const bytesPerParam = BYTES_PER_PARAM[w.quant]
 
@@ -113,8 +124,13 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const flops = flopsPerToken(model, context)
   const bytesRead = paramsRead(model, group) * bytesPerParam + group * kvBytesPerUser
   const memorySeconds = bytesRead / (hw.bandwidth * lanes * efficiency)
-  const computeSeconds = (group * flops) / (chipFlops * lanes)
-  const stepSeconds = Math.max(memorySeconds, computeSeconds)
+  const computeSeconds = (group * flops) / (chipFlops * lanes * COMPUTE_EFFICIENCY)
+  // Measured on GPUs. A pipeline of compiled chips has no kernels to start.
+  const layerSeconds = pipeline
+    ? 0
+    : (model.moe ? MOE_LAYER_SECONDS : DENSE_LAYER_SECONDS) + (chips > 1 ? SPLIT_LAYER_SECONDS : 0)
+  const overheadSeconds = model.layers * layerSeconds
+  const stepSeconds = memorySeconds + computeSeconds + overheadSeconds
 
   const achievedFlops = (users * flops) / stepSeconds
   return {
@@ -127,11 +143,12 @@ export function estimateDecode(w: Workload): DecodeEstimate {
     stepSeconds,
     memorySeconds,
     computeSeconds,
+    overheadSeconds,
     tokensPerSecondPerUser: 1 / stepSeconds,
     tokensPerSecondTotal: users / stepSeconds,
     bound: computeSeconds >= memorySeconds ? 'compute' : 'memory',
     intensity: (group * flops) / bytesRead,
-    ridge: chipFlops / (hw.bandwidth * efficiency),
+    ridge: (chipFlops * COMPUTE_EFFICIENCY) / (hw.bandwidth * efficiency),
     achievedFlops,
     peakFlops,
     effectiveBandwidth,

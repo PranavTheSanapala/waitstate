@@ -61,11 +61,14 @@ For one decode step, in which every user gets one token:
 ```
 bytes read   = weights + users × context × KV bytes per token
 operations   = users × (2 × active parameters + attention over the context)
-step time    = max(bytes / (bandwidth × efficiency), operations / peak compute)
+step time    = bytes / (bandwidth × 0.88) + operations / (peak compute × 0.8) + layers × cost per layer
 per user     = 1 / step time
 total        = users / step time
 ```
 
+- **The times add up.** The textbook roofline takes only the slower of reading and computing. Measured servers show
+  hardly any overlap within a layer, and the roofline was up to 19% too fast at 64 users.
+- **A layer has a fixed cost:** 20 µs, or 60 µs with experts to route to, plus 70 µs when several chips share it.
 - **The KV cache matters.** The usual shortcut, `2 × batch / bytes per parameter`, says enough users always make a
   chip compute-bound. Each user also brings a history that must be read for every token. At 4K tokens of context, an
   8B model on an H100 stays memory-bound however many users share it.
@@ -76,11 +79,23 @@ total        = users / step time
 
 ### How far to trust it
 
-Bandwidth efficiency (80%) is fitted to one-user vLLM latencies measured on an H100 NVL
-([arXiv 2609.12923](https://arxiv.org/abs/2609.12923)); the tests hold the model within 5% of all five points.
-The mixture-of-experts value (40%) rests on one of those points. A Groq estimate that played no part in the fit lands within
-25% of an independent benchmark. Results for many users, several GPUs and other vendors are not checked against
-measurements. Prompt processing, chip-to-chip traffic and speculative decoding are left out.
+The constants are fitted to one-user latencies on an H100 NVL ([arXiv 2609.12923](https://arxiv.org/abs/2609.12923)) and
+to Llama 3.1 8B with 1 to 64 users on an H100 ([source](https://github.com/Generated-Computers/GCPU/issues/2)). The tests
+hold the model to every row below:
+
+| Published result | In the fit? | Estimate is within |
+|---|---|---|
+| One user, five models and context lengths, H100 NVL | yes | 5% |
+| Llama 3.1 8B, 1 to 64 users, H100 | yes | 5% |
+| Qwen3 8B, 1 to 64 users, H100 | no | 5% |
+| OLMoE 1B-7B (mixture of experts), 1 to 64 users, H100 | no | 30% |
+| Qwen3 32B on four H100s, 64 users, one run | yes | 25% |
+| Llama 3.3 70B at full load, B200, 2 × H100, 2 × H200 ([NVIDIA](https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/developer-guide/perf-overview.md)) | no | 25% |
+| Qwen3 30B-A3B at full load, B200 | no | 35% |
+| A 31B model on Groq, one user | no | 25% |
+
+The cost of sharing a model between chips is the weakest figure: two engines on the same four GPUs differed by 3×.
+AMD, Apple, gaming cards and Rubin have not been checked at all. Prompt processing and speculative decoding are left out.
 
 Hardware figures and their sources are in [`src/engine/hardware.ts`](src/engine/hardware.ts) and on the page.
 

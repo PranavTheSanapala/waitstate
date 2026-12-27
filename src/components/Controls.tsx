@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { defaultEfficiency } from '../engine/decode'
+import { BANDWIDTH_EFFICIENCY } from '../engine/decode'
 import { HARDWARE, type Precision } from '../engine/hardware'
 import { CUSTOM_MAX_B, CUSTOM_MIN_B, findModel, MODELS } from '../engine/models'
 import { percent, QUANT_LABEL, tokens } from '../format'
@@ -62,7 +62,7 @@ export function Controls({ scenario: s, onChange }: Props) {
   const model = findModel(s.modelId)!
   const custom = !MODELS.some((m) => m.id === s.modelId)
   const billions = model.totalParams / 1e9
-  const efficiency = s.efficiency ?? defaultEfficiency(model)
+  const efficiency = s.efficiency ?? BANDWIDTH_EFFICIENCY
   const setRig = (i: number, rig: Rig) => onChange({ rigs: s.rigs.map((r, j) => (j === i ? rig : r)) })
   const contextIndex = CONTEXT_STEPS.reduce<number>(
     (best, step, i) => (Math.abs(step - s.context) < Math.abs(CONTEXT_STEPS[best]! - s.context) ? i : best), 0)
@@ -158,7 +158,7 @@ export function Controls({ scenario: s, onChange }: Props) {
           </Field>
           {s.efficiency !== null && (
             <button type="button" className="link" onClick={() => onChange({ efficiency: null })}>
-              Back to the measured {percent(defaultEfficiency(model))}
+              Back to the measured {percent(BANDWIDTH_EFFICIENCY)}
             </button>
           )}
         </div>

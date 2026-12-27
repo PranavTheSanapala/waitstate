@@ -38,12 +38,13 @@ export function suggest(s: Scenario): Suggestion[] {
     }
     return out
   }
-  // Only offer a change that helps: a chip short on compute gains nothing from more users.
-  const gains = (patch: Partial<Scenario>, key: 'tokensPerSecondPerUser' | 'tokensPerSecondTotal') =>
-    evaluate({ ...s, ...patch })[0]!.estimate[key] > e[key] * 1.05
-  if (q && gains({ quant: q }, 'tokensPerSecondPerUser')) add(`Switch to ${QUANT_LABEL[q]}`, { quant: q }, perUser)
+  // Only offer a change that helps. A chip short on compute gains little from more users,
+  // who would all wait longer for it.
+  const gains = (patch: Partial<Scenario>, key: 'tokensPerSecondPerUser' | 'tokensPerSecondTotal', least: number) =>
+    evaluate({ ...s, ...patch })[0]!.estimate[key] > e[key] * least
+  if (q && gains({ quant: q }, 'tokensPerSecondPerUser', 1.05)) add(`Switch to ${QUANT_LABEL[q]}`, { quant: q }, perUser)
   const more = Math.min(MAX_USERS, s.users * 8, e.maxUsers)
-  if (more > s.users && gains({ users: more }, 'tokensPerSecondTotal')) {
+  if (more > s.users && gains({ users: more }, 'tokensPerSecondTotal', 1.25)) {
     add(`Serve ${more} users`, { users: more }, (a) => `${num(a.tokensPerSecondTotal)} tok/s in total, ${num(a.tokensPerSecondPerUser)} each`)
   }
   return out

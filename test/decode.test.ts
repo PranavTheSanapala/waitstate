@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { calculationsPerWeight, computeBoundAt, estimateDecode, kvBytesPerToken, paramsRead, type Workload } from '../src/engine/decode'
+import {
+  BANDWIDTH_EFFICIENCY, calculationsPerWeight, computeBoundAt, DENSE_LAYER_SECONDS, SPLIT_LAYER_SECONDS,
+  estimateDecode, kvBytesPerToken, paramsRead, type Workload,
+} from '../src/engine/decode'
 import { computePrecision, findHardware, HARDWARE } from '../src/engine/hardware'
 import { customModel, findModel, MODELS } from '../src/engine/models'
 
@@ -36,8 +39,24 @@ describe('memory', () => {
 describe('speed', () => {
   it('follows bandwidth / bytes for one user', () => {
     const r = estimateDecode(make({ context: 0 }))
-    expect(r.tokensPerSecondPerUser).toBeCloseTo((3.35e12 * 0.8) / 16.06e9, 6)
+    expect(r.memorySeconds).toBeCloseTo(16.06e9 / (3.35e12 * BANDWIDTH_EFFICIENCY), 9)
+    expect(r.memorySeconds / r.stepSeconds).toBeGreaterThan(0.85)
     expect(r.bound).toBe('memory')
+  })
+
+  it('a step is made of reading, computing and a cost per layer', () => {
+    const r = estimateDecode(make({ users: 32 }))
+    expect(r.memorySeconds + r.computeSeconds + r.overheadSeconds).toBeCloseTo(r.stepSeconds, 12)
+    expect(r.overheadSeconds).toBeCloseTo(32 * DENSE_LAYER_SECONDS, 12)
+  })
+
+  it('two chips are faster than one, but less than twice as fast', () => {
+    const one = estimateDecode(make())
+    const two = estimateDecode(make({ units: 2 }))
+    expect(two.overheadSeconds - one.overheadSeconds).toBeCloseTo(32 * SPLIT_LAYER_SECONDS, 12)
+    const gain = two.tokensPerSecondPerUser / one.tokensPerSecondPerUser
+    expect(gain).toBeGreaterThan(1)
+    expect(gain).toBeLessThan(1.7)
   })
 
   it('batching raises the total and never speeds up one user', () => {
@@ -51,7 +70,8 @@ describe('speed', () => {
   it('gives one user on a Groq rack one chip of bandwidth, not 256', () => {
     const groq = make({ hardware: findHardware('groq-rack')!, quant: 'fp8', context: 0 })
     const one = estimateDecode(groq)
-    expect(one.tokensPerSecondPerUser).toBeCloseTo((150e12 * 0.8) / 8.03e9, 3)
+    expect(one.memorySeconds).toBeCloseTo(8.03e9 / (150e12 * BANDWIDTH_EFFICIENCY), 12)
+    expect(one.overheadSeconds).toBe(0)
     const full = estimateDecode({ ...groq, users: 256 })
     expect(full.tokensPerSecondPerUser).toBeCloseTo(one.tokensPerSecondPerUser, 6)
     expect(full.tokensPerSecondTotal).toBeCloseTo(one.tokensPerSecondTotal * 256, 3)
@@ -73,8 +93,8 @@ describe('roofline', () => {
 
   it('crosses over at the ridge without a cache, and never does at 4K context', () => {
     const w = make({ context: 0, efficiency: 1 })
-    expect(estimateDecode(w).ridge).toBeCloseTo(295.2, 1)
-    expect(computeBoundAt(w)).toBe(296)
+    expect(estimateDecode(w).ridge).toBeCloseTo(295.2 * 0.8, 1)
+    expect(computeBoundAt(w)).toBe(237)
     expect(computeBoundAt(make())).toBeNull()
   })
 
