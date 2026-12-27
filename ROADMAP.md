@@ -1,0 +1,25 @@
+# Roadmap
+
+Waitstate should be the page people link to when someone asks "how fast will this
+model run on that GPU?". That takes numbers they can trust and models and chips
+they recognise. Take the first open item.
+
+## Trust
+- [x] Speeds for many users and several GPUs checked against published results, and the model corrected (it was up to 19% fast at 64 users, 2x slow on a small mixture of experts)
+- [x] A chart of estimates against measurements at 1 to 64 users, on the page
+- [ ] Show a range instead of one number where the checks are weak: several GPUs, mixtures of experts, chips nobody has checked
+- [ ] Find measurements for the MI355X, RTX 4090, RTX 5090 and M4 Max, and check each. Mark the ones that have none
+- [ ] A second source for the cost of sharing a model between chips: two engines differ by 3x on the only one we have
+
+## Usefulness
+- [ ] Time to first token: reading the prompt is compute-bound and left out today, but it is half of what people feel
+- [ ] Cost per million tokens from an hourly price the user can edit. No built-in price without a source and a date
+- [ ] More models people ask about: current Qwen, Llama, DeepSeek, Gemma and gpt-oss sizes, with parameters taken from their published configs
+- [ ] "What do I need?": start from a model, users and a target speed, and list the setups that reach it
+- [ ] Speculative decoding as an option, checked against published acceptance rates
+
+## Quality
+- [ ] Browser tests of the main paths (change a setup, share the link, open it on a phone) in CI
+- [ ] Accessibility pass: keyboard, screen reader, contrast, reduced motion
+- [ ] The engine as a small npm package, so others can use the numbers (publishing needs the owner's go-ahead)
+- [ ] Public address (needs the owner's go-ahead)
