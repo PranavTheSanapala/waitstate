@@ -1,0 +1,75 @@
+import {
+  MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP,
+  predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs,
+} from './calibration'
+import { estimateDecode, SPLIT_LAYER_MEASURED, type Workload } from './decode'
+import type { HardwareSpec, Precision } from './hardware'
+import { findModel } from './models'
+
+/** One published result, reduced to how far the estimate was from it. */
+export interface Check {
+  quant: Precision
+  desktop: boolean
+  moe: boolean
+  units: number
+  /** Measured speed over estimated speed: below 1, the estimate was too fast. */
+  ratio: number
+}
+
+const isDesktop = (memoryKind: HardwareSpec['memoryKind']) => memoryKind === 'gddr' || memoryKind === 'unified'
+
+export const CHECKS: readonly Check[] = [
+  ...MEASURED.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!findModel(p.model)!.moe, units: 1, ratio: predictedMs(p) / p.ms })),
+  ...MEASURED_BATCHES.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!p.model.moe, units: p.units, ratio: predictedBatchMs(p) / p.ms })),
+  ...MEASURED_FULL_LOAD.map((p) => ({ quant: p.quant, desktop: false, moe: !!findModel(p.model)!.moe, units: p.units, ratio: p.perGpu / predictedFullLoad(p) })),
+  ...MEASURED_LLAMA_CPP.map((p) => ({ quant: p.quant, desktop: p.gpu !== 'h100', moe: !!p.model.moe, units: 1, ratio: p.tokensPerSecond / predictedLlamaCpp(p) })),
+]
+
+/** Chips with no published result we could use, or in Groq's case only one. */
+const UNCHECKED = new Set(['mi355x', 'rubin', 'groq-rack'])
+
+/** Even the best-checked setups miss by up to this much. */
+export const LEAST_MISS = 0.05
+
+export interface SpeedRange {
+  /** Tokens per second for each user. The estimate always lies between them. */
+  low: number
+  high: number
+  /**
+   * What the width rests on.
+   * - checked: results for the same kind of chip, number format and model
+   * - unchecked: every miss on other chips, because this one has no results of its own
+   */
+  basis: 'checked' | 'unchecked'
+  /** How many published results it rests on. */
+  results: number
+}
+
+/**
+ * Where the real speed probably lies: the estimate, stretched by the worst misses
+ * seen on setups like this one. It is a record of past errors and not a statistical
+ * interval. Null when the user set the efficiency, since no check covers that.
+ */
+export function speedRange(w: Workload): SpeedRange | null {
+  if (w.efficiency !== undefined) return null
+  const unchecked = UNCHECKED.has(w.hardware.id)
+  const desktop = isDesktop(w.hardware.memoryKind)
+  const alike = CHECKS.filter((c) => {
+    if (unchecked) return true
+    // Mixtures of experts miss in their own way, whatever they run on.
+    if (c.moe) return !!w.model.moe
+    // Only three results in 8 bits, so each counts for every chip.
+    if (c.quant !== w.quant) return false
+    if (c.quant !== 'fp8' && c.desktop !== desktop) return false
+    // In 16 bits, sharing is covered by the two measured costs below.
+    return c.quant !== 'fp16' || c.units === 1
+  })
+  const ratios = alike.map((c) => c.ratio)
+  const speed = (splitLayerSeconds?: number) => estimateDecode({ ...w, splitLayerSeconds }).tokensPerSecondPerUser
+  return {
+    low: speed(SPLIT_LAYER_MEASURED.slow) * Math.min(1 - LEAST_MISS, ...ratios),
+    high: speed(SPLIT_LAYER_MEASURED.fast) * Math.max(1 + LEAST_MISS, ...ratios),
+    basis: unchecked ? 'unchecked' : 'checked',
+    results: alike.length,
+  }
+}

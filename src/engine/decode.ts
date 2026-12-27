@@ -23,10 +23,9 @@ export const COMPUTE_EFFICIENCY = 0.8
 /** Starting kernels and moving on to the next layer. Routing to experts costs more. */
 export const DENSE_LAYER_SECONDS = 20e-6
 export const MOE_LAYER_SECONDS = 60e-6
-/**
- * Chips that share every layer swap results twice per layer. Between what two
- * engines needed on four H100s, 32 and 113 microseconds, so the weakest figure here.
- */
+/** Chips that share every layer swap results twice per layer. Two engines on four H100s needed this much. */
+export const SPLIT_LAYER_MEASURED = { fast: 32e-6, slow: 113e-6 }
+/** Between the two, so the weakest figure here. */
 export const SPLIT_LAYER_SECONDS = 70e-6
 
 export interface Workload {
@@ -40,6 +39,8 @@ export interface Workload {
   context: number
   /** Overrides the share of rated bandwidth reached (0 to 1). */
   efficiency?: number
+  /** Overrides SPLIT_LAYER_SECONDS, to try the two ends of what was measured. */
+  splitLayerSeconds?: number
 }
 
 export interface DecodeEstimate {
@@ -130,7 +131,7 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   // Measured on GPUs. A pipeline of compiled chips has no kernels to start.
   const layerSeconds = pipeline
     ? 0
-    : (model.moe ? MOE_LAYER_SECONDS : DENSE_LAYER_SECONDS) + (chips > 1 ? SPLIT_LAYER_SECONDS : 0)
+    : (model.moe ? MOE_LAYER_SECONDS : DENSE_LAYER_SECONDS) + (chips > 1 ? w.splitLayerSeconds ?? SPLIT_LAYER_SECONDS : 0)
   const overheadSeconds = model.layers * layerSeconds
   const stepSeconds = memorySeconds + computeSeconds + overheadSeconds
 

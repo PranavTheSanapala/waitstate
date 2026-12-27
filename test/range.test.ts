@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { MEASURED_BATCHES, MEASURED_LLAMA_CPP } from '../src/engine/calibration'
+import { estimateDecode, type Workload } from '../src/engine/decode'
+import { findHardware, HARDWARE } from '../src/engine/hardware'
+import { findModel, MODELS } from '../src/engine/models'
+import { LEAST_MISS, speedRange } from '../src/engine/range'
+
+const setup = (patch: Partial<Workload> & { model?: Workload['model'] } = {}): Workload => ({
+  model: findModel('8b')!, quant: 'fp16', hardware: findHardware('h100')!, units: 1, users: 1, context: 4096, ...patch,
+})
+const width = (w: Workload) => {
+  const r = speedRange(w)!
+  return r.high / r.low
+}
+
+describe('the likely range', () => {
+  it('always holds the estimate, and is never narrower than the least miss', () => {
+    for (const model of MODELS) for (const hardware of HARDWARE) for (const quant of ['fp16', 'fp8', 'fp4'] as const) for (const units of [1, hardware.maxUnits]) {
+      const w = setup({ model, hardware, quant, units })
+      const speed = estimateDecode(w).tokensPerSecondPerUser
+      const r = speedRange(w)!
+      expect(r.low).toBeLessThanOrEqual(speed * (1 - LEAST_MISS))
+      expect(r.high).toBeGreaterThanOrEqual(speed * (1 + LEAST_MISS))
+    }
+  })
+
+  // Rules pick which results count, so a bad rule would leave one of them outside.
+  it.each(MEASURED_LLAMA_CPP)('holds $model.name $quant on $gpu at $context tokens', (p) => {
+    const r = speedRange(setup({ model: p.model, quant: p.quant, hardware: findHardware(p.gpu)!, context: p.context }))!
+    expect(p.tokensPerSecond).toBeGreaterThanOrEqual(r.low * 0.9999)
+    expect(p.tokensPerSecond).toBeLessThanOrEqual(r.high * 1.0001)
+  })
+
+  it.each(MEASURED_BATCHES)('holds $model.name on $units H100s with $users users', (p) => {
+    const r = speedRange(setup({ model: p.model, units: p.units, users: p.users, context: 256 }))!
+    expect(1000 / p.ms).toBeGreaterThanOrEqual(r.low * 0.9999)
+    expect(1000 / p.ms).toBeLessThanOrEqual(r.high * 1.0001)
+  })
+
+  it('is narrow only where the checks are strong', () => {
+    const best = width(setup())
+    expect(best).toBeLessThan(1.12)
+    expect(width(setup({ units: 4 }))).toBeGreaterThan(best)
+    expect(width(setup({ model: findModel('30b-a3b')! }))).toBeGreaterThan(best)
+    expect(width(setup({ model: findModel('30b-a3b')!, hardware: findHardware('m4max')! }))).toBeGreaterThan(best)
+    expect(width(setup({ quant: 'fp4', hardware: findHardware('rtx4090')! }))).toBeGreaterThan(best)
+  })
+
+  it('is widest, and says so, for a chip nobody has checked', () => {
+    const r = speedRange(setup({ hardware: findHardware('mi355x')! }))!
+    expect(r.basis).toBe('unchecked')
+    expect(r.high / r.low).toBeGreaterThan(2)
+  })
+
+  it('stays silent when the user picks the efficiency', () => {
+    expect(speedRange(setup({ efficiency: 0.6 }))).toBeNull()
+  })
+})
