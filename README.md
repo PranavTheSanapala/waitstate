@@ -69,6 +69,8 @@ total        = users / step time
 - **The times add up.** The textbook roofline takes only the slower of reading and computing. Measured servers show
   hardly any overlap within a layer, and the roofline was up to 19% too fast at 64 users.
 - **A layer has a fixed cost:** 20 µs, or 60 µs with experts to route to, plus 70 µs when several chips share it.
+- **Desktop chips are assumed to run llama.cpp.** That costs 45 µs a layer on a GeForce and 90 µs on a Mac, and reading the
+  cache takes 1.4 times as long. Its files are bigger than their names: 8.5 bits per weight for Q8_0 and about 4.9 for Q4_K_M.
 - **The KV cache matters.** The usual shortcut, `2 × batch / bytes per parameter`, says enough users always make a
   chip compute-bound. Each user also brings a history that must be read for every token. At 4K tokens of context, an
   8B model on an H100 stays memory-bound however many users share it.
@@ -93,10 +95,12 @@ hold the model to every row below:
 | Llama 3.3 70B at full load, B200, 2 × H100, 2 × H200 ([NVIDIA](https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/developer-guide/perf-overview.md)) | no | 25% |
 | Qwen3 30B-A3B at full load, B200 | no | 35% |
 | A 31B model on Groq, one user | no | 25% |
-| 16-bit models on an RTX 4090 and M4 Max, one user, llama.cpp ([1](https://github.com/ggml-org/llama.cpp/discussions/4167), [2](https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference)) | no | 7% |
-| An 8-bit model on an M4 Max, one user, llama.cpp | no | 18% too fast |
-| 4-bit models on an RTX 4090, RTX 5090 and M4 Max, one user, llama.cpp ([1](https://github.com/ggml-org/llama.cpp/discussions/15013), [2](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | no | 2 to 55% too fast |
-| A 4-bit model on an H100, one user, llama.cpp | no | 97% too fast |
+| Llama 2 7B in 16, 8 and 4 bits on an M4 Max, one user, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/discussions/4167)) | yes | 3% |
+| Qwen3 8B, 14B and 32B in 4 bits on an RTX 5090, 4K to 32K tokens, llama.cpp ([source](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | yes | 3% |
+| The same on an M4 Pro and a smaller M4 Max | no | 7% |
+| Llama 2 and 3 in 16 and 4 bits on an RTX 3090, 4090 and 5090, llama.cpp ([1](https://github.com/ggml-org/llama.cpp/discussions/15013), [2](https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference)) | no | 15% |
+| Qwen3 30B-A3B (mixture of experts) in 4 bits on an RTX 5090, llama.cpp | no | 30% |
+| Llama 2 7B in 4 bits on an H100 under llama.cpp, where we assume server software | no | about 80% too fast |
 
 The cost of sharing a model between chips is the weakest figure: two engines on the same four GPUs differed by 3×.
 No usable result was found for the MI355X or Rubin. Prompt processing and speculative decoding are left out.
