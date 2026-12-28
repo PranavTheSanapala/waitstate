@@ -2,6 +2,8 @@
 
 **How fast will an LLM run on your GPU, and how long will the chip sit waiting on memory?**
 
+**Try it: [waitstate.netlify.app](https://waitstate.netlify.app)**
+
 Pick a model, a number format, hardware and a number of users. Waitstate shows tokens per second, whether memory
 or compute is the limit, a live roofline chart, and an animated kitchen where the chef (the chip) waits for the
 grocery van (its memory). There is no sign-up, and every estimate is worked out in your browser.
