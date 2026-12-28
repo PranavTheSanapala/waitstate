@@ -100,7 +100,9 @@ hold the model to every row below:
 | Llama 2 7B in 16, 8 and 4 bits on an M4 Max, one user, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/discussions/4167)) | yes | 3% |
 | Qwen3 8B, 14B and 32B in 4 bits on an RTX 5090, 4K to 32K tokens, llama.cpp ([source](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | yes | 3% |
 | The same on an M4 Pro and a smaller M4 Max | no | 7% |
-| Qwen2.5 Coder 7B in 8 bits on an M2 Ultra, up to 32K tokens, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/blob/master/benches/mac-m2-ultra/mac-m2-ultra.md)) | only how much a long chat slows it | 16%, too slow |
+| Llama 2 7B in 8 bits on an RTX 3090 and 4090, llama.cpp of October 2023 ([source](https://github.com/ggml-org/llama.cpp/pull/3776)) | no | 12%, too fast |
+| Llama 3 8B in 4 bits on an RTX 3090, 4090 and 5090, empty chat and 32K tokens, llama.cpp of November 2025 ([source](https://github.com/ggml-org/llama.cpp/pull/16991)) | no | 20%, too slow on the 3090 and 4090 |
+| Qwen2.5 Coder 7B in 8 bits on an M2 Ultra, up to 32K tokens, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/blob/master/benches/mac-m2-ultra/mac-m2-ultra.md)) | only how much a long chat slows it | 15%, too slow |
 | Qwen3 30B-A3B (mixture of experts) in 8 bits on the same M2 Ultra | no | 32%, too fast |
 | Llama 2 and 3 in 16 and 4 bits on an RTX 3090, 4090 and 5090, llama.cpp ([1](https://github.com/ggml-org/llama.cpp/discussions/15013), [2](https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference)) | no | 15% |
 | Qwen3 30B-A3B (mixture of experts) in 4 bits on an RTX 5090, llama.cpp | no | 30% |

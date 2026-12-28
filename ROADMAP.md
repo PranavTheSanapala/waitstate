@@ -10,7 +10,8 @@ they recognise. Take the first open item.
 - [x] Show a range instead of one number where the checks are weak: several GPUs, mixtures of experts, chips nobody has checked
 - [x] RTX 4090, RTX 5090 and M4 Max checked against llama.cpp results: within 7% in 16 bits, 2 to 55% too fast in 4 bits
 - [x] Correct the 4-bit speeds at home. Real files hold about 4.9 bits per weight, and llama.cpp spends 45 to 90 µs on each layer. Dense models it was not tuned on: from up to 55% too fast to within 15%
-- [ ] Long chats on a Mac, and any 8-bit result on a GeForce: both are assumed today, not checked
+- [x] Long chats on a Mac, and 8-bit results on a GeForce. A long chat slows a Mac more than we assumed (a cached byte costs 1.7 times a weight byte, not 1.4). 8-bit estimates are within 12% of the only GeForce results found, from 2023
+- [ ] Tune the GeForce figures on current llama.cpp. A late 2025 test runs Llama 3 8B in 4 bits about 20% faster on a 3090 and 4090 than we say, and [a second tester](https://computingforgeeks.com/rtx-3090-vs-5090-for-local-ai/) gets 74.5 tok/s from Qwen3 32B on a 5090 where we say 64. Our 5090 figures come from a single site
 - [ ] Real size of 4-bit weights on servers. We count 4.0 bits, but formats such as NVFP4 and AWQ store scales too
 - [ ] Find a usable MI355X result. AMD publishes only charts and ratios to a B200; InferenceX gives speeds per GPU without saying how many share the model
 - [ ] Two desktop cards under llama.cpp take turns, so the second adds no speed (4090: 54 tok/s on one, 53 on two). We assume they work together, as in vLLM. Let the user choose

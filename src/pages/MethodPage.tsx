@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
-import { BATCH_SOURCE, FULL_LOAD_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_SOURCE, RTX5090_SOURCE } from '../engine/calibration'
+import { BATCH_SOURCE, FULL_LOAD_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_SOURCE, RTX5090_SOURCE } from '../engine/calibration'
 import { DESKTOP, FITTED, HELD_OUT, Measured, missOf } from '../components/Measured'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, USABLE_MEMORY } from '../engine/decode'
 import { percent } from '../format'
@@ -31,8 +31,9 @@ const CHAPTERS: Chapter[] = [
     id: 'desktop', title: 'On chips at home', figure: <Measured rows={DESKTOP} />,
     body: <>
       <p>At home most people run llama.cpp or an app built on it. It spends longer on each layer than server software, and its “4-bit” files hold about 4.9 bits per weight. The model counts both.</p>
-      <p>Those costs were tuned on an <Out href={LLAMA_APPLE_SOURCE}>M4 Max</Out> and an <Out href={RTX5090_SOURCE}>RTX 5090</Out>. The chart shows only results kept out of the tuning, with our worst miss for each chip and format: within {missOf(DESKTOP)}. The GeForce results come from <Out href={LLAMA_CUDA_SOURCE}>two</Out> <Out href={RTX4090_SOURCE}>lists</Out> of community tests, some of them on older versions of llama.cpp.</p>
-      <p>Mixture-of-experts models are rougher, up to a third too fast on an RTX 5090 or a Mac. How much a long chat slows a Mac comes from an <Out href={M2_ULTRA_SOURCE}>M2 Ultra</Out> tested up to 32K tokens. Nobody has published that test for an M4 Max in a form we could use.</p>
+      <p>Those costs were tuned on an <Out href={LLAMA_APPLE_SOURCE}>M4 Max</Out> and an <Out href={RTX5090_SOURCE}>RTX 5090</Out>. The chart shows only results kept out of the tuning, with our worst miss for each chip and format: within {missOf(DESKTOP)}. The GeForce results come from <Out href={LLAMA_CUDA_SOURCE}>two</Out> <Out href={RTX4090_SOURCE}>lists</Out> of community tests, some of them on older versions of llama.cpp. Recent <Out href={GEFORCE_LONG_SOURCE}>tests by one of its developers</Out> run a 4-bit model about 20% faster on an RTX 3090 and 4090 than we estimate.</p>
+      <p>The only 8-bit GeForce results we found are <Out href={GEFORCE_8BIT_SOURCE}>from 2023</Out>. Our estimates are up to 12% faster than those, and llama.cpp has sped up since.</p>
+      <p>Mixture-of-experts models are rougher, up to a third too fast on an RTX 5090 or a Mac. How much a long chat slows a Mac comes from an <Out href={M2_ULTRA_SOURCE}>M2 Ultra</Out> tested up to 32K tokens, whose speeds are otherwise a check. We found no such test of an M4 Max that we could use.</p>
     </>,
   },
   {
