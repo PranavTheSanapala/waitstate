@@ -1,7 +1,16 @@
-import { computePrecision, type HardwareSpec, type Precision } from './hardware'
+import { computePrecision, isDesktop, type HardwareSpec, type Precision } from './hardware'
 import type { ModelSpec } from './models'
 
-export const BYTES_PER_PARAM: Record<Precision, number> = { fp16: 2, fp8: 1, fp4: 0.5 }
+const SERVER_BYTES: Record<Precision, number> = { fp16: 2, fp8: 1, fp4: 0.5 }
+/**
+ * llama.cpp files carry scales beside the weights. Q8_0 takes 34 bytes for 32 weights.
+ * Q4_K_M, the usual 4-bit download, takes 4.9 bits: 4.58 GiB for Llama 3 8B.
+ */
+const DESKTOP_BYTES: Record<Precision, number> = { fp16: 2, fp8: 34 / 32, fp4: 4.9 / 8 }
+
+/** Stored bytes for one weight, in the files this kind of chip usually runs. */
+export const bytesPerParam = (hw: HardwareSpec, quant: Precision): number =>
+  (isDesktop(hw) ? DESKTOP_BYTES : SERVER_BYTES)[quant]
 
 /** The KV cache is kept in 16 bits whatever the weights use, as servers do by default. */
 export const KV_BYTES = 2
@@ -23,6 +32,13 @@ export const COMPUTE_EFFICIENCY = 0.8
 /** Starting kernels and moving on to the next layer. Routing to experts costs more. */
 export const DENSE_LAYER_SECONDS = 20e-6
 export const MOE_LAYER_SECONDS = 60e-6
+/**
+ * llama.cpp spends longer on each layer, and reads the cache less efficiently than
+ * the weights. Fitted to dense models on an RTX 5090 and an M4 Max. The Mac was only
+ * measured with short chats, so the cache figure is the 5090's for both.
+ */
+export const DESKTOP_LAYER_SECONDS = { gddr: 45e-6, unified: 90e-6 }
+export const DESKTOP_CACHE_COST = 1.4
 /** Chips that share every layer swap results twice per layer. Two engines on four H100s needed this much. */
 export const SPLIT_LAYER_MEASURED = { fast: 32e-6, slow: 113e-6 }
 /** Between the two, so the weakest figure here. */
@@ -41,6 +57,8 @@ export interface Workload {
   efficiency?: number
   /** Overrides SPLIT_LAYER_SECONDS, to try the two ends of what was measured. */
   splitLayerSeconds?: number
+  /** Overrides the stored size of a weight, for a file whose real size is known. */
+  bytesPerParam?: number
 }
 
 export interface DecodeEstimate {
@@ -94,6 +112,14 @@ export function paramsRead(m: ModelSpec, users: number): number {
   return shared + expertParams * (1 - (1 - share) ** users)
 }
 
+/** Fixed time one chip spends on each layer, whatever its size. */
+export function layerSeconds(hw: HardwareSpec, model: ModelSpec): number {
+  // Measured on GPUs. A pipeline of compiled chips has no kernels to start.
+  if (hw.sharding === 'pipeline') return 0
+  const dense = hw.memoryKind === 'gddr' || hw.memoryKind === 'unified' ? DESKTOP_LAYER_SECONDS[hw.memoryKind] : DENSE_LAYER_SECONDS
+  return model.moe ? Math.max(dense, MOE_LAYER_SECONDS) : dense
+}
+
 /** Two operations per active weight, plus attention over the cached tokens. */
 export function flopsPerToken(m: ModelSpec, context: number): number {
   return 2 * m.activeParams + 4 * m.layers * m.heads * m.headDim * context
@@ -104,9 +130,9 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const chips = hw.chipsPerUnit * w.units
   const efficiency = w.efficiency ?? BANDWIDTH_EFFICIENCY
   const precision = computePrecision(hw, w.quant)
-  const bytesPerParam = BYTES_PER_PARAM[w.quant]
+  const weightSize = w.bytesPerParam ?? bytesPerParam(hw, w.quant)
 
-  const weightBytes = model.totalParams * bytesPerParam
+  const weightBytes = model.totalParams * weightSize
   const kvBytesPerUser = kvBytesPerToken(model) * context
   const unitBytes = hw.memoryBytes * hw.chipsPerUnit * USABLE_MEMORY
   const usableBytes = unitBytes * w.units
@@ -125,14 +151,13 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const lanes = pipeline ? 1 : chips
 
   const flops = flopsPerToken(model, context)
-  const bytesRead = paramsRead(model, group) * bytesPerParam + group * kvBytesPerUser
-  const memorySeconds = bytesRead / (hw.bandwidth * lanes * efficiency)
+  const weightsRead = paramsRead(model, group) * weightSize
+  const cacheRead = group * kvBytesPerUser
+  const bytesRead = weightsRead + cacheRead
+  const memorySeconds = (weightsRead + cacheRead * (isDesktop(hw) ? DESKTOP_CACHE_COST : 1)) / (hw.bandwidth * lanes * efficiency)
   const computeSeconds = (group * flops) / (chipFlops * lanes * COMPUTE_EFFICIENCY)
-  // Measured on GPUs. A pipeline of compiled chips has no kernels to start.
-  const layerSeconds = pipeline
-    ? 0
-    : (model.moe ? MOE_LAYER_SECONDS : DENSE_LAYER_SECONDS) + (chips > 1 ? w.splitLayerSeconds ?? SPLIT_LAYER_SECONDS : 0)
-  const overheadSeconds = model.layers * layerSeconds
+  const splitSeconds = !pipeline && chips > 1 ? w.splitLayerSeconds ?? SPLIT_LAYER_SECONDS : 0
+  const overheadSeconds = model.layers * (layerSeconds(hw, model) + splitSeconds)
   const stepSeconds = memorySeconds + computeSeconds + overheadSeconds
 
   const achievedFlops = (users * flops) / stepSeconds
@@ -181,5 +206,5 @@ export function computeBoundAt(w: Workload, limit = 1_000_000): number | null {
  * arrive at full rated bandwidth. One user's token needs two per weight.
  */
 export function calculationsPerWeight(hw: HardwareSpec, quant: Precision): number {
-  return (hw.flops[computePrecision(hw, quant)]! / hw.bandwidth) * BYTES_PER_PARAM[quant]
+  return (hw.flops[computePrecision(hw, quant)]! / hw.bandwidth) * bytesPerParam(hw, quant)
 }

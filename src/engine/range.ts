@@ -3,7 +3,7 @@ import {
   predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs,
 } from './calibration'
 import { estimateDecode, SPLIT_LAYER_MEASURED, type Workload } from './decode'
-import type { HardwareSpec, Precision } from './hardware'
+import { isDesktop, type Precision } from './hardware'
 import { findModel } from './models'
 
 /** One published result, reduced to how far the estimate was from it. */
@@ -16,13 +16,11 @@ export interface Check {
   ratio: number
 }
 
-const isDesktop = (memoryKind: HardwareSpec['memoryKind']) => memoryKind === 'gddr' || memoryKind === 'unified'
-
 export const CHECKS: readonly Check[] = [
   ...MEASURED.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!findModel(p.model)!.moe, units: 1, ratio: predictedMs(p) / p.ms })),
   ...MEASURED_BATCHES.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!p.model.moe, units: p.units, ratio: predictedBatchMs(p) / p.ms })),
   ...MEASURED_FULL_LOAD.map((p) => ({ quant: p.quant, desktop: false, moe: !!findModel(p.model)!.moe, units: p.units, ratio: p.perGpu / predictedFullLoad(p) })),
-  ...MEASURED_LLAMA_CPP.map((p) => ({ quant: p.quant, desktop: p.gpu !== 'h100', moe: !!p.model.moe, units: 1, ratio: p.tokensPerSecond / predictedLlamaCpp(p) })),
+  ...MEASURED_LLAMA_CPP.map((p) => ({ quant: p.quant, desktop: isDesktop(p.hardware), moe: !!p.model.moe, units: 1, ratio: p.tokensPerSecond / predictedLlamaCpp(p) })),
 ]
 
 /** Chips with no published result we could use, or in Groq's case only one. */
@@ -53,12 +51,12 @@ export interface SpeedRange {
 export function speedRange(w: Workload): SpeedRange | null {
   if (w.efficiency !== undefined) return null
   const unchecked = UNCHECKED.has(w.hardware.id)
-  const desktop = isDesktop(w.hardware.memoryKind)
+  const desktop = isDesktop(w.hardware)
   const alike = CHECKS.filter((c) => {
     if (unchecked) return true
     // Mixtures of experts miss in their own way, whatever they run on.
     if (c.moe) return !!w.model.moe
-    // Only three results in 8 bits, so each counts for every chip.
+    // Only a handful of results in 8 bits, and none on a GeForce, so each counts for every chip.
     if (c.quant !== w.quant) return false
     if (c.quant !== 'fp8' && c.desktop !== desktop) return false
     // In 16 bits, sharing is covered by the two measured costs below.

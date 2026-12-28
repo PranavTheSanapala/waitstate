@@ -25,8 +25,8 @@ describe('the likely range', () => {
   })
 
   // Rules pick which results count, so a bad rule would leave one of them outside.
-  it.each(MEASURED_LLAMA_CPP)('holds $model.name $quant on $gpu at $context tokens', (p) => {
-    const r = speedRange(setup({ model: p.model, quant: p.quant, hardware: findHardware(p.gpu)!, context: p.context }))!
+  it.each(MEASURED_LLAMA_CPP)('holds $model.name $quant on $hardware.shortName at $context tokens', (p) => {
+    const r = speedRange(setup({ model: p.model, quant: p.quant, hardware: p.hardware, context: p.context, bytesPerParam: p.bytesPerParam }))!
     expect(p.tokensPerSecond).toBeGreaterThanOrEqual(r.low * 0.9999)
     expect(p.tokensPerSecond).toBeLessThanOrEqual(r.high * 1.0001)
   })

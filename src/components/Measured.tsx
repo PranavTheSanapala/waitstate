@@ -1,5 +1,5 @@
 import { MEASURED, MEASURED_BATCHES, MEASURED_LLAMA_CPP, predictedBatchMs, predictedLlamaCpp, predictedMs } from '../engine/calibration'
-import { findHardware } from '../engine/hardware'
+import { isDesktop } from '../engine/hardware'
 import { findModel } from '../engine/models'
 import { QUANT_LABEL, tokens } from '../format'
 
@@ -11,18 +11,15 @@ export const FITTED: Row[] = MEASURED.map((m) => ({ name: findModel(m.model)!.na
 export const HELD_OUT: Row[] = MEASURED_BATCHES.filter((p) => p.model.id === 'qwen3-8b')
   .map((p) => ({ name: p.users === 1 ? '1 user' : `${p.users} users`, note: '', ms: p.ms, predicted: predictedBatchMs(p) }))
 
-const DESKTOP_POINTS = MEASURED_LLAMA_CPP.filter((p) => p.gpu !== 'h100')
+const DESKTOP_POINTS = MEASURED_LLAMA_CPP.filter((p) => isDesktop(p.hardware) && !p.model.moe && !p.fitted)
 const missed = (p: (typeof DESKTOP_POINTS)[number]) => Math.abs(p.tokensPerSecond / predictedLlamaCpp(p) - 1)
-/** Chips at home: the worst result for each chip and format, so the chart flatters nobody. */
+/** Chips at home, kept out of the tuning: the worst result for each chip and format, so the chart flatters nobody. */
 export const DESKTOP: Row[] = DESKTOP_POINTS
-  .filter((p) => DESKTOP_POINTS.every((q) => q.gpu !== p.gpu || q.quant !== p.quant || missed(q) <= missed(p)))
+  .filter((p) => DESKTOP_POINTS.every((q) => q.hardware !== p.hardware || q.quant !== p.quant || missed(q) <= missed(p)))
   .map((p) => ({
-    name: `${findHardware(p.gpu)!.shortName}, ${QUANT_LABEL[p.quant]}`, note: `${p.model.name}, ${tokens(p.context)}-token chat`,
+    name: `${p.hardware.shortName}, ${QUANT_LABEL[p.quant]}`, note: `${p.model.name}, ${tokens(p.context)}-token chat`,
     ms: 1000 / p.tokensPerSecond, predicted: 1000 / predictedLlamaCpp(p),
   }))
-/** The largest share of the measured time that a 4-bit estimate leaves out. */
-export const DESKTOP_INT4_MISS = `${Math.ceil(Math.max(...DESKTOP_POINTS.filter((p) => p.quant === 'fp4').map(missed)) * 100)}%`
-
 const off = (r: Row) => r.predicted / r.ms - 1
 /** The largest miss, rounded up to a whole percent. */
 export const missOf = (rows: Row[]) => `${Math.ceil(Math.max(...rows.map((r) => Math.abs(off(r)))) * 100)}%`

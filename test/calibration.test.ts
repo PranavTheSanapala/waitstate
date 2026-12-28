@@ -4,7 +4,7 @@ import {
   predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs,
 } from '../src/engine/calibration'
 import { estimateDecode } from '../src/engine/decode'
-import { findHardware } from '../src/engine/hardware'
+import { findHardware, isDesktop } from '../src/engine/hardware'
 import { findModel } from '../src/engine/models'
 
 const miss = (predicted: number, measured: number) => Math.abs(predicted / measured - 1)
@@ -39,18 +39,28 @@ describe('full load on NVIDIA servers, left out of the fit', () => {
   })
 })
 
-describe('desktop chips running llama.cpp, left out of the fit', () => {
-  const name = '$model.name $quant on $gpu at $context tokens'
+describe('one user with llama.cpp', () => {
+  const name = '$model.name $quant on $hardware.shortName at $context tokens'
+  const home = MEASURED_LLAMA_CPP.filter((p) => isDesktop(p.hardware))
+  const ratio = (p: (typeof home)[number]) => predictedLlamaCpp(p) / p.tokensPerSecond
 
-  it.each(MEASURED_LLAMA_CPP.filter((p) => p.quant === 'fp16'))(name, (p) => {
-    expect(miss(predictedLlamaCpp(p), p.tokensPerSecond)).toBeLessThan(0.07)
+  it.each(home.filter((p) => p.fitted))(`${name}, fitted`, (p) => {
+    expect(miss(ratio(p), 1)).toBeLessThan(0.03)
   })
 
-  // Always too fast in 4 and 8 bits. Recorded as it is, so a fix has something to beat.
-  it.each(MEASURED_LLAMA_CPP.filter((p) => p.quant !== 'fp16'))(`${name}, too fast`, (p) => {
-    const ratio = predictedLlamaCpp(p) / p.tokensPerSecond
-    expect(ratio).toBeGreaterThan(1)
-    expect(ratio).toBeLessThan(p.gpu === 'h100' ? 2 : 1.56)
+  it.each(home.filter((p) => !p.fitted && !p.model.moe))(`${name}, left out of the fit`, (p) => {
+    expect(miss(ratio(p), 1)).toBeLessThan(p.hardware.memoryKind === 'unified' ? 0.07 : 0.15)
+  })
+
+  it.each(home.filter((p) => p.model.moe))(`${name}, roughly`, (p) => {
+    expect(miss(ratio(p), 1)).toBeLessThan(0.3)
+  })
+
+  // The site assumes server software on an H100. Recorded so that nobody expects this from llama.cpp.
+  it('is far slower on an H100 than the server software we assume there', () => {
+    const p = MEASURED_LLAMA_CPP.find((q) => q.hardware.id === 'h100')!
+    expect(ratio(p)).toBeGreaterThan(1.5)
+    expect(ratio(p)).toBeLessThan(2)
   })
 })
 

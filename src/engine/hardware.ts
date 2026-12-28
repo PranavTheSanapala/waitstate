@@ -113,6 +113,12 @@ export const HARDWARE: readonly HardwareSpec[] = [
   },
 ]
 
+/**
+ * Chips people run at home, almost always with llama.cpp or something built on it.
+ * Servers run vLLM or TensorRT-LLM, which spend less time between layers.
+ */
+export const isDesktop = (hw: HardwareSpec): boolean => hw.memoryKind === 'gddr' || hw.memoryKind === 'unified'
+
 export const findHardware = (id: string): HardwareSpec | undefined => HARDWARE.find((h) => h.id === id)
 
 /**

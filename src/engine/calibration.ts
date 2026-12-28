@@ -4,7 +4,7 @@ import { findModel, type ModelSpec } from './models'
 
 /**
  * Published measurements, and what the engine says for the same setup. Points with
- * `fitted` set the engine's four constants. The others were left out of the fit.
+ * `fitted` set the engine's constants. The others were left out of the fit.
  */
 export const MEASURED_SOURCE = 'https://arxiv.org/abs/2609.12923'
 export const BATCH_SOURCE = 'https://github.com/Generated-Computers/GCPU/issues/2'
@@ -16,6 +16,14 @@ export const RTX4090_SOURCE = 'https://github.com/XiongjieDai/GPU-Benchmarks-on-
 export const RTX5090_SOURCE = 'https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/'
 
 const H100_NVL: HardwareSpec = { ...findHardware('h100')!, id: 'h100-nvl', memoryBytes: 94e9, bandwidth: 3.9e12 }
+
+const M4_MAX = findHardware('m4max')!
+/** Apple's smaller M4 chips, with the same compute per GPU core. */
+const M4_MAX_32: HardwareSpec = { ...M4_MAX, id: 'm4max-32', shortName: 'M4 Max (32-core)', bandwidth: 0.41e12, flops: { fp16: 14.4e12 } }
+const M4_PRO: HardwareSpec = { ...M4_MAX, id: 'm4pro', shortName: 'M4 Pro', bandwidth: 0.273e12, flops: { fp16: 9e12 } }
+const RTX_3090: HardwareSpec = {
+  ...findHardware('rtx4090')!, id: 'rtx3090', shortName: 'RTX 3090', bandwidth: 0.936e12, flops: { fp16: 35.6e12 },
+}
 
 /** Tested by others, but not offered on the site. */
 const QWEN3_8B: ModelSpec = {
@@ -111,39 +119,64 @@ export function predictedFullLoad(p: FullLoadPoint): number {
 export interface LlamaCppPoint {
   model: ModelSpec
   quant: Precision
-  gpu: string
+  hardware: HardwareSpec
   /** Average length of the chat while it was being written. */
   context: number
   tokensPerSecond: number
   source: string
+  fitted: boolean
+  /** Set when the file tested is not the size the site assumes. */
+  bytesPerParam?: number
 }
 
 const llama = (
-  model: ModelSpec, quant: Precision, gpu: string, source: string, speeds: Record<number, number>,
+  model: ModelSpec, quant: Precision, hardware: HardwareSpec, source: string, speeds: Record<number, number>,
+  extra: { fitted?: boolean; bytesPerParam?: number } = {},
 ): LlamaCppPoint[] =>
-  Object.entries(speeds).map(([context, tokensPerSecond]) => ({ model, quant, gpu, source, context: Number(context), tokensPerSecond }))
+  Object.entries(speeds).map(([context, tokensPerSecond]) => (
+    { model, quant, hardware, source, context: Number(context), tokensPerSecond, fitted: false, ...extra }))
+
+/** Q4_0, an older and smaller 4-bit format: 3.56 GiB for the 6.74 billion weights of Llama 2 7B. */
+const Q4_0 = { bytesPerParam: (3.56 * 2 ** 30) / 6.74e9 }
+const FITTED = { fitted: true }
+
+const LLAMA3_8B = findModel('8b')!
+const RTX_4090 = findHardware('rtx4090')!
+const RTX_5090 = findHardware('rtx5090')!
 
 /**
- * One user with llama.cpp, the usual choice on a desktop. None fitted.
+ * One user with llama.cpp, the usual choice on a desktop. The dense Qwen3 rows on the
+ * RTX 5090 and the M4 Max rows set the desktop constants; the rest are checks.
  *
- * The 4-bit files are the ones people download (Q4_0, Q4_K_M and similar). They hold
- * 4.5 to 4.9 bits per weight, not 4, which is part of why these estimates are fast.
+ * The Qwen3 files are Q4_K_XL. Their sizes were not published with the speeds, so they
+ * are taken to be as large as Q4_K_M.
  */
 export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
-  ...llama(LLAMA2_7B, 'fp16', 'm4max', LLAMA_APPLE_SOURCE, { 64: 31.64 }),
-  ...llama(LLAMA2_7B, 'fp8', 'm4max', LLAMA_APPLE_SOURCE, { 64: 54.05 }),
-  ...llama(LLAMA2_7B, 'fp4', 'm4max', LLAMA_APPLE_SOURCE, { 64: 83.06 }),
-  ...llama(LLAMA2_7B, 'fp4', 'rtx4090', LLAMA_CUDA_SOURCE, { 64: 188.96 }),
-  ...llama(LLAMA2_7B, 'fp4', 'rtx5090', LLAMA_CUDA_SOURCE, { 64: 300.4 }),
-  ...llama(LLAMA2_7B, 'fp4', 'h100', LLAMA_CUDA_SOURCE, { 64: 280.74 }),
+  ...llama(LLAMA2_7B, 'fp16', M4_MAX, LLAMA_APPLE_SOURCE, { 64: 31.64 }, FITTED),
+  ...llama(LLAMA2_7B, 'fp8', M4_MAX, LLAMA_APPLE_SOURCE, { 64: 54.05 }, FITTED),
+  ...llama(LLAMA2_7B, 'fp4', M4_MAX, LLAMA_APPLE_SOURCE, { 64: 83.06 }, { ...FITTED, ...Q4_0 }),
+  ...llama(QWEN3_8B, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 185.91, 8192: 169.78, 32768: 111.91 }, FITTED),
+  ...llama(findModel('14b')!, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 123.79, 8192: 115.45, 32768: 82.35 }, FITTED),
+  ...llama(findModel('32b')!, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 61.38, 8192: 55.53, 32768: 43.82 }, FITTED),
+
+  ...llama(LLAMA2_7B, 'fp16', M4_MAX_32, LLAMA_APPLE_SOURCE, { 64: 24.29 }),
+  ...llama(LLAMA2_7B, 'fp8', M4_MAX_32, LLAMA_APPLE_SOURCE, { 64: 43.87 }),
+  ...llama(LLAMA2_7B, 'fp4', M4_MAX_32, LLAMA_APPLE_SOURCE, { 64: 69.95 }, Q4_0),
+  ...llama(LLAMA2_7B, 'fp16', M4_PRO, LLAMA_APPLE_SOURCE, { 64: 17.18 }),
+  ...llama(LLAMA2_7B, 'fp8', M4_PRO, LLAMA_APPLE_SOURCE, { 64: 30.69 }),
+  ...llama(LLAMA2_7B, 'fp4', M4_PRO, LLAMA_APPLE_SOURCE, { 64: 50.74 }, Q4_0),
+  ...llama(LLAMA2_7B, 'fp4', RTX_3090, LLAMA_CUDA_SOURCE, { 64: 161.89 }, Q4_0),
+  ...llama(LLAMA2_7B, 'fp4', RTX_4090, LLAMA_CUDA_SOURCE, { 64: 188.96 }, Q4_0),
+  ...llama(LLAMA2_7B, 'fp4', RTX_5090, LLAMA_CUDA_SOURCE, { 64: 300.4 }, Q4_0),
   // Answers of 512 to 8,192 tokens from an empty chat, so half of that on average.
-  ...llama(findModel('8b')!, 'fp16', 'rtx4090', RTX4090_SOURCE, { 256: 54.84, 512: 54.34, 2048: 52.63, 4096: 50.88 }),
-  ...llama(findModel('8b')!, 'fp4', 'rtx4090', RTX4090_SOURCE, { 256: 130.58, 512: 127.74, 2048: 119.44, 4096: 110.66 }),
-  ...llama(QWEN3_8B, 'fp4', 'rtx5090', RTX5090_SOURCE, { 4096: 185.91, 8192: 169.78, 32768: 111.91 }),
-  ...llama(findModel('14b')!, 'fp4', 'rtx5090', RTX5090_SOURCE, { 4096: 123.79, 8192: 115.45, 32768: 82.35 }),
-  ...llama(findModel('30b-a3b')!, 'fp4', 'rtx5090', RTX5090_SOURCE, { 4096: 234.3, 8192: 170.49, 32768: 110.65 }),
-  ...llama(findModel('32b')!, 'fp4', 'rtx5090', RTX5090_SOURCE, { 4096: 61.38, 8192: 55.53, 32768: 43.82 }),
+  ...llama(LLAMA3_8B, 'fp16', RTX_4090, RTX4090_SOURCE, { 256: 54.84, 512: 54.34, 2048: 52.63, 4096: 50.88 }),
+  ...llama(LLAMA3_8B, 'fp4', RTX_4090, RTX4090_SOURCE, { 256: 130.58, 512: 127.74, 2048: 119.44, 4096: 110.66 }),
+  ...llama(LLAMA3_8B, 'fp16', RTX_3090, RTX4090_SOURCE, { 512: 46.51 }),
+  ...llama(LLAMA3_8B, 'fp4', RTX_3090, RTX4090_SOURCE, { 512: 111.74 }),
+  ...llama(findModel('30b-a3b')!, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 234.3, 8192: 170.49, 32768: 110.65 }),
+  // A server card, which the site takes to run server software. This shows what llama.cpp costs there.
+  ...llama(LLAMA2_7B, 'fp4', findHardware('h100')!, LLAMA_CUDA_SOURCE, { 64: 280.74 }, Q4_0),
 ]
 
-export const predictedLlamaCpp = ({ model, quant, gpu, context }: LlamaCppPoint): number =>
-  estimateDecode({ model, quant, hardware: findHardware(gpu)!, units: 1, users: 1, context }).tokensPerSecondPerUser
+export const predictedLlamaCpp = ({ model, quant, hardware, context, bytesPerParam }: LlamaCppPoint): number =>
+  estimateDecode({ model, quant, hardware, units: 1, users: 1, context, bytesPerParam }).tokensPerSecondPerUser

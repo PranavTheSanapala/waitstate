@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
 import { BATCH_SOURCE, FULL_LOAD_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, MEASURED_SOURCE, RTX4090_SOURCE, RTX5090_SOURCE } from '../engine/calibration'
-import { DESKTOP, DESKTOP_INT4_MISS, FITTED, HELD_OUT, Measured, missOf } from '../components/Measured'
+import { DESKTOP, FITTED, HELD_OUT, Measured, missOf } from '../components/Measured'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, USABLE_MEMORY } from '../engine/decode'
 import { percent } from '../format'
 
@@ -30,8 +30,9 @@ const CHAPTERS: Chapter[] = [
   {
     id: 'desktop', title: 'On chips at home', figure: <Measured rows={DESKTOP} />,
     body: <>
-      <p>One person running llama.cpp on an <Out href={LLAMA_APPLE_SOURCE}>M4 Max</Out>, an RTX 4090 (<Out href={LLAMA_CUDA_SOURCE}>1</Out>, <Out href={RTX4090_SOURCE}>2</Out>) or an RTX 5090 (<Out href={LLAMA_CUDA_SOURCE}>1</Out>, <Out href={RTX5090_SOURCE}>2</Out>). None of this was used for the tuning.</p>
-      <p>The chart shows our worst miss for each chip and format. In 16 bits the estimates hold up. In 4 bits they are too fast: a token really takes longer, and the estimate leaves out up to {DESKTOP_INT4_MISS} of its time. One reason is that “4-bit” files really hold 4.5 to 4.9 bits per weight.</p>
+      <p>At home most people run llama.cpp or an app built on it. It spends longer on each layer than server software, and its “4-bit” files hold about 4.9 bits per weight. The model counts both.</p>
+      <p>Those costs were tuned on an <Out href={LLAMA_APPLE_SOURCE}>M4 Max</Out> and an <Out href={RTX5090_SOURCE}>RTX 5090</Out>. The chart shows only results kept out of the tuning, with our worst miss for each chip and format: within {missOf(DESKTOP)}. The GeForce results come from <Out href={LLAMA_CUDA_SOURCE}>two</Out> <Out href={RTX4090_SOURCE}>lists</Out> of community tests, some of them on older versions of llama.cpp.</p>
+      <p>Mixture-of-experts models are rougher, up to 30% too fast on an RTX 5090. Long chats on a Mac are untested, so they borrow the RTX 5090’s figure.</p>
     </>,
   },
   {
@@ -70,7 +71,7 @@ const CHAPTERS: Chapter[] = [
         <li>Reading the prompt. These are writing speeds only.</li>
         <li>Differences in how chips are linked. Sharing a model costs a fixed time per layer, taken from one test on four H100s.</li>
         <li>Splitting a model the way llama.cpp does by default, where cards take turns and a second one adds room but no speed.</li>
-        <li>Speed-ups such as speculative decoding, and slowdowns from the server software.</li>
+        <li>Speed-ups such as speculative decoding, and slowdowns from the server software. On an H100, llama.cpp reached about half the speed shown here.</li>
         <li>Chips without 4-bit units still compute INT4 weights in a wider format. Chat histories stay in 16 bits.</li>
         <li>{percent(1 - USABLE_MEMORY)} of memory is set aside for the server itself.</li>
       </ul>
