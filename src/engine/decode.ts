@@ -34,11 +34,12 @@ export const DENSE_LAYER_SECONDS = 20e-6
 export const MOE_LAYER_SECONDS = 60e-6
 /**
  * llama.cpp spends longer on each layer, and reads the cache less efficiently than
- * the weights. Fitted to dense models on an RTX 5090 and an M4 Max. The Mac was only
- * measured with short chats, so the cache figure is the 5090's for both.
+ * the weights. Fitted to dense models on an RTX 5090 and an M4 Max. The M4 Max was only
+ * measured with short chats, so the Mac's cache figure comes from how much an M2 Ultra
+ * slows down between an empty chat and 32,768 tokens.
  */
 export const DESKTOP_LAYER_SECONDS = { gddr: 45e-6, unified: 90e-6 }
-export const DESKTOP_CACHE_COST = 1.4
+export const DESKTOP_CACHE_COST = { gddr: 1.4, unified: 1.7 }
 /** Chips that share every layer swap results twice per layer. Two engines on four H100s needed this much. */
 export const SPLIT_LAYER_MEASURED = { fast: 32e-6, slow: 113e-6 }
 /** Between the two, so the weakest figure here. */
@@ -112,6 +113,10 @@ export function paramsRead(m: ModelSpec, users: number): number {
   return shared + expertParams * (1 - (1 - share) ** users)
 }
 
+/** Time to read a byte of the cache, against a byte of the weights. */
+const cacheCost = (hw: HardwareSpec): number =>
+  hw.memoryKind === 'gddr' || hw.memoryKind === 'unified' ? DESKTOP_CACHE_COST[hw.memoryKind] : 1
+
 /** Fixed time one chip spends on each layer, whatever its size. */
 export function layerSeconds(hw: HardwareSpec, model: ModelSpec): number {
   // Measured on GPUs. A pipeline of compiled chips has no kernels to start.
@@ -154,7 +159,7 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const weightsRead = paramsRead(model, group) * weightSize
   const cacheRead = group * kvBytesPerUser
   const bytesRead = weightsRead + cacheRead
-  const memorySeconds = (weightsRead + cacheRead * (isDesktop(hw) ? DESKTOP_CACHE_COST : 1)) / (hw.bandwidth * lanes * efficiency)
+  const memorySeconds = (weightsRead + cacheRead * cacheCost(hw)) / (hw.bandwidth * lanes * efficiency)
   const computeSeconds = (group * flops) / (chipFlops * lanes * COMPUTE_EFFICIENCY)
   const splitSeconds = !pipeline && chips > 1 ? w.splitLayerSeconds ?? SPLIT_LAYER_SECONDS : 0
   const overheadSeconds = model.layers * (layerSeconds(hw, model) + splitSeconds)

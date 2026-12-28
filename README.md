@@ -72,7 +72,7 @@ total        = users / step time
   hardly any overlap within a layer, and the roofline was up to 19% too fast at 64 users.
 - **A layer has a fixed cost:** 20 µs, or 60 µs with experts to route to, plus 70 µs when several chips share it.
 - **Desktop chips are assumed to run llama.cpp.** That costs 45 µs a layer on a GeForce and 90 µs on a Mac, and reading the
-  cache takes 1.4 times as long. Its files are bigger than their names: 8.5 bits per weight for Q8_0 and about 4.9 for Q4_K_M.
+  cache takes 1.4 times as long as its size suggests on a GeForce and 1.7 times on a Mac. Its files are bigger than their names: 8.5 bits per weight for Q8_0 and about 4.9 for Q4_K_M.
 - **The KV cache matters.** The usual shortcut, `2 × batch / bytes per parameter`, says enough users always make a
   chip compute-bound. Each user also brings a history that must be read for every token. At 4K tokens of context, an
   8B model on an H100 stays memory-bound however many users share it.
@@ -100,6 +100,8 @@ hold the model to every row below:
 | Llama 2 7B in 16, 8 and 4 bits on an M4 Max, one user, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/discussions/4167)) | yes | 3% |
 | Qwen3 8B, 14B and 32B in 4 bits on an RTX 5090, 4K to 32K tokens, llama.cpp ([source](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | yes | 3% |
 | The same on an M4 Pro and a smaller M4 Max | no | 7% |
+| Qwen2.5 Coder 7B in 8 bits on an M2 Ultra, up to 32K tokens, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/blob/master/benches/mac-m2-ultra/mac-m2-ultra.md)) | only how much a long chat slows it | 16%, too slow |
+| Qwen3 30B-A3B (mixture of experts) in 8 bits on the same M2 Ultra | no | 32%, too fast |
 | Llama 2 and 3 in 16 and 4 bits on an RTX 3090, 4090 and 5090, llama.cpp ([1](https://github.com/ggml-org/llama.cpp/discussions/15013), [2](https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference)) | no | 15% |
 | Qwen3 30B-A3B (mixture of experts) in 4 bits on an RTX 5090, llama.cpp | no | 30% |
 | Llama 2 7B in 4 bits on an H100 under llama.cpp, where we assume server software | no | about 80% too fast |

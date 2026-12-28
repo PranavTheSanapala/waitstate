@@ -12,6 +12,7 @@ export const FULL_LOAD_SOURCE =
   'https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/developer-guide/perf-overview.md'
 export const LLAMA_CUDA_SOURCE = 'https://github.com/ggml-org/llama.cpp/discussions/15013'
 export const LLAMA_APPLE_SOURCE = 'https://github.com/ggml-org/llama.cpp/discussions/4167'
+export const M2_ULTRA_SOURCE = 'https://github.com/ggml-org/llama.cpp/blob/master/benches/mac-m2-ultra/mac-m2-ultra.md'
 export const RTX4090_SOURCE = 'https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference'
 export const RTX5090_SOURCE = 'https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/'
 
@@ -21,6 +22,8 @@ const M4_MAX = findHardware('m4max')!
 /** Apple's smaller M4 chips, with the same compute per GPU core. */
 const M4_MAX_32: HardwareSpec = { ...M4_MAX, id: 'm4max-32', shortName: 'M4 Max (32-core)', bandwidth: 0.41e12, flops: { fp16: 14.4e12 } }
 const M4_PRO: HardwareSpec = { ...M4_MAX, id: 'm4pro', shortName: 'M4 Pro', bandwidth: 0.273e12, flops: { fp16: 9e12 } }
+/** Two chips joined together. The source does not say which GPU it has; this is the 76-core one. */
+export const M2_ULTRA: HardwareSpec = { ...M4_MAX, id: 'm2ultra', shortName: 'M2 Ultra', memoryBytes: 192e9, bandwidth: 0.8e12, flops: { fp16: 27.2e12 } }
 const RTX_3090: HardwareSpec = {
   ...findHardware('rtx4090')!, id: 'rtx3090', shortName: 'RTX 3090', bandwidth: 0.936e12, flops: { fp16: 35.6e12 },
 }
@@ -31,6 +34,9 @@ const QWEN3_8B: ModelSpec = {
 }
 const LLAMA2_7B: ModelSpec = {
   id: 'llama2-7b', name: 'Llama 2 7B', totalParams: 6.74e9, activeParams: 6.74e9, layers: 32, heads: 32, kvHeads: 32, headDim: 128,
+}
+const QWEN25_7B: ModelSpec = {
+  id: 'qwen25-7b', name: 'Qwen2.5 Coder 7B', totalParams: 7.62e9, activeParams: 7.62e9, layers: 28, heads: 28, kvHeads: 4, headDim: 128,
 }
 const OLMOE: ModelSpec = {
   id: 'olmoe', name: 'OLMoE 1B-7B (MoE)', totalParams: 6.92e9, activeParams: 1.28e9,
@@ -174,6 +180,10 @@ export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
   ...llama(LLAMA3_8B, 'fp16', RTX_3090, RTX4090_SOURCE, { 512: 46.51 }),
   ...llama(LLAMA3_8B, 'fp4', RTX_3090, RTX4090_SOURCE, { 512: 111.74 }),
   ...llama(findModel('30b-a3b')!, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 234.3, 8192: 170.49, 32768: 110.65 }),
+  // Written 32 tokens at a time after a chat of each length. Only the slowdown of the 7B sets a
+  // constant, the Mac's cache cost. Its speeds are a check, and so is all of the 30B.
+  ...llama(QWEN25_7B, 'fp8', M2_ULTRA, M2_ULTRA_SOURCE, { 16: 79.68, 4112: 74.7, 8208: 71.31, 16400: 65.93, 32784: 56.83 }),
+  ...llama(findModel('30b-a3b')!, 'fp8', M2_ULTRA, M2_ULTRA_SOURCE, { 16: 78.97, 4112: 71.18, 8208: 65.11, 16400: 56.87, 32784: 45.26 }),
   // A server card, which the site takes to run server software. This shows what llama.cpp costs there.
   ...llama(LLAMA2_7B, 'fp4', findHardware('h100')!, LLAMA_CUDA_SOURCE, { 64: 280.74 }, Q4_0),
 ]

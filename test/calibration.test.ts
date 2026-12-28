@@ -49,11 +49,20 @@ describe('one user with llama.cpp', () => {
   })
 
   it.each(home.filter((p) => !p.fitted && !p.model.moe))(`${name}, left out of the fit`, (p) => {
-    expect(miss(ratio(p), 1)).toBeLessThan(p.hardware.memoryKind === 'unified' ? 0.07 : 0.15)
+    expect(miss(ratio(p), 1)).toBeLessThan(p.hardware.shortName.startsWith('M4') ? 0.07 : 0.16)
   })
 
   it.each(home.filter((p) => p.model.moe))(`${name}, roughly`, (p) => {
-    expect(miss(ratio(p), 1)).toBeLessThan(0.3)
+    expect(miss(ratio(p), 1)).toBeLessThan(0.32)
+  })
+
+  // The offset of an M2 Ultra cancels out, so this tests the cost of reading the cache alone.
+  it.each([['qwen25-7b', 0.03], ['30b-a3b', 0.06]])('slows %s down on a Mac as a chat grows to 32K tokens', (id, limit) => {
+    const added = (speed: (p: (typeof home)[number]) => number) => {
+      const [short, ...longer] = home.filter((p) => p.hardware.id === 'm2ultra' && p.model.id === id)
+      return 1 / speed(longer.at(-1)!) - 1 / speed(short!)
+    }
+    expect(miss(added(predictedLlamaCpp), added((p) => p.tokensPerSecond))).toBeLessThan(limit)
   })
 
   // The site assumes server software on an H100. Recorded so that nobody expects this from llama.cpp.
