@@ -46,6 +46,13 @@ describe('the likely range', () => {
     expect(width(setup({ quant: 'fp4', hardware: findHardware('rtx4090')! }))).toBeGreaterThan(best)
   })
 
+  it('judges a home chip in 8 bits by home chips only, and a server by both', () => {
+    const home = speedRange(setup({ quant: 'fp8', hardware: findHardware('rtx4090')! }))!
+    const dense = MEASURED_LLAMA_CPP.filter((p) => p.quant === 'fp8' && !p.model.moe)
+    expect(home.results).toBe(dense.length)
+    expect(speedRange(setup({ quant: 'fp8' }))!.results).toBeGreaterThan(dense.length)
+  })
+
   it('is widest, and says so, for a chip nobody has checked', () => {
     const r = speedRange(setup({ hardware: findHardware('mi355x')! }))!
     expect(r.basis).toBe('unchecked')

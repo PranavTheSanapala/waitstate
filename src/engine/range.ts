@@ -56,9 +56,9 @@ export function speedRange(w: Workload): SpeedRange | null {
     if (unchecked) return true
     // Mixtures of experts miss in their own way, whatever they run on.
     if (c.moe) return !!w.model.moe
-    // Only a handful of results in 8 bits, and none on a GeForce, so each counts for every chip.
     if (c.quant !== w.quant) return false
-    if (c.quant !== 'fp8' && c.desktop !== desktop) return false
+    // Servers have only two results in 8 bits, so there the desktop ones count as well.
+    if (c.desktop !== desktop && (desktop || c.quant !== 'fp8')) return false
     // In 16 bits, sharing is covered by the two measured costs below.
     return c.quant !== 'fp16' || c.units === 1
   })

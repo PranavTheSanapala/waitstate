@@ -14,6 +14,8 @@ export const LLAMA_CUDA_SOURCE = 'https://github.com/ggml-org/llama.cpp/discussi
 export const LLAMA_APPLE_SOURCE = 'https://github.com/ggml-org/llama.cpp/discussions/4167'
 export const M2_ULTRA_SOURCE = 'https://github.com/ggml-org/llama.cpp/blob/master/benches/mac-m2-ultra/mac-m2-ultra.md'
 export const RTX4090_SOURCE = 'https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference'
+export const GEFORCE_8BIT_SOURCE = 'https://github.com/ggml-org/llama.cpp/pull/3776'
+export const GEFORCE_LONG_SOURCE = 'https://github.com/ggml-org/llama.cpp/pull/16991'
 export const RTX5090_SOURCE = 'https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/'
 
 const H100_NVL: HardwareSpec = { ...findHardware('h100')!, id: 'h100-nvl', memoryBytes: 94e9, bandwidth: 3.9e12 }
@@ -180,6 +182,14 @@ export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
   ...llama(LLAMA3_8B, 'fp16', RTX_3090, RTX4090_SOURCE, { 512: 46.51 }),
   ...llama(LLAMA3_8B, 'fp4', RTX_3090, RTX4090_SOURCE, { 512: 111.74 }),
   ...llama(findModel('30b-a3b')!, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 234.3, 8192: 170.49, 32768: 110.65 }),
+  // The only 8-bit results found for a GeForce, from October 2023. The same table has the 4090
+  // 16% slower in 4 bits than later versions, so today's 8-bit speeds are probably higher too.
+  ...llama(LLAMA2_7B, 'fp8', RTX_3090, GEFORCE_8BIT_SOURCE, { 64: 87.1, 256: 82.33 }),
+  ...llama(LLAMA2_7B, 'fp8', RTX_4090, GEFORCE_8BIT_SOURCE, { 64: 101.73, 256: 99.43 }),
+  // November 2025, one tester on three cards, with an empty chat and a 32,768-token one.
+  ...llama(LLAMA3_8B, 'fp4', RTX_3090, GEFORCE_LONG_SOURCE, { 64: 156.16, 32832: 80.87 }, Q4_0),
+  ...llama(LLAMA3_8B, 'fp4', RTX_4090, GEFORCE_LONG_SOURCE, { 64: 182.63, 32832: 90.03 }, Q4_0),
+  ...llama(LLAMA3_8B, 'fp4', RTX_5090, GEFORCE_LONG_SOURCE, { 64: 228.93, 32832: 115.34 }, Q4_0),
   // Written 32 tokens at a time after a chat of each length. Only the slowdown of the 7B sets a
   // constant, the Mac's cache cost. Its speeds are a check, and so is all of the 30B.
   ...llama(QWEN25_7B, 'fp8', M2_ULTRA, M2_ULTRA_SOURCE, { 16: 79.68, 4112: 74.7, 8208: 71.31, 16400: 65.93, 32784: 56.83 }),
