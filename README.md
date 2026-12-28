@@ -39,6 +39,10 @@ counts the ids seen in this minute or the last one, so someone who leaves drops 
 session storage and identifies nobody; no address or cookie is stored. Where the function is missing, as on other
 hosts, in previews and in local development, the count is hidden.
 
+If a check-in fails, the tab tries again after 5 seconds, then less often, up to every 5 minutes, until it gets through.
+The number is hidden after two failures in a row, so it is never an old one. To check the counter without being counted:
+`curl https://waitstate.netlify.app/api/presence`.
+
 ## Links
 
 Every setup lives in the address, so a result can be shared:
