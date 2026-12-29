@@ -12,9 +12,13 @@ export const PAGES = {
 
 export type Page = keyof typeof PAGES
 
+/** `#method/same-card` is a section of the method page. */
+const split = (hash: string) => hash.replace(/^#/, '').split('/')
+export const sectionFrom = (hash: string): string | null => split(hash)[1] || null
+
 /** Links from before there were pages have a query and no hash: they open the simulator. */
 export function pageFrom(hash: string, search: string): Page {
-  const name = hash.replace(/^#/, '')
+  const name = split(hash)[0]!
   if (Object.hasOwn(PAGES, name)) return name as Page
   const query = new URLSearchParams(search)
   return query.has('model') || query.has('gpu') ? 'simulator' : 'home'

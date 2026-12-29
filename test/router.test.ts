@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { pageFrom } from '../src/router'
+import { pageFrom, sectionFrom } from '../src/router'
 
 it('opens the page named in the address', () => {
   expect(pageFrom('#learn', '')).toBe('learn')
@@ -12,4 +12,10 @@ it('falls back to the home page', () => {
   expect(pageFrom('', '')).toBe('home')
   expect(pageFrom('#nope', '')).toBe('home')
   expect(pageFrom('#toString', '')).toBe('home')
+})
+it('reads a section after the page', () => {
+  expect(pageFrom('#method/same-card', '')).toBe('method')
+  expect(sectionFrom('#method/same-card')).toBe('same-card')
+  expect(sectionFrom('#method')).toBeNull()
+  expect(sectionFrom('')).toBeNull()
 })

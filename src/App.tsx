@@ -6,13 +6,14 @@ import { Home } from './pages/Home'
 import { Learn } from './pages/Learn'
 import { MethodPage } from './pages/MethodPage'
 import { Simulator } from './pages/Simulator'
-import { OpenScenario, pageFrom, PAGES, type Page } from './router'
+import { OpenScenario, pageFrom, PAGES, sectionFrom, type Page } from './router'
 import { DEFAULT_SCENARIO, formatScenario, parseScenario, type Scenario } from './state/scenario'
 
 const DEFAULT_QUERY = formatScenario(DEFAULT_SCENARIO)
 
 export function App() {
   const [page, setPage] = useState<Page>(() => pageFrom(location.hash, location.search))
+  const [section, setSection] = useState(() => sectionFrom(location.hash))
   const [scenario, setScenario] = useState<Scenario>(() => parseScenario(location.search))
   const main = useRef<HTMLElement>(null)
   const settled = useRef(false)
@@ -25,6 +26,7 @@ export function App() {
   useEffect(() => {
     const onMove = () => {
       setPage(pageFrom(location.hash, location.search))
+      setSection(sectionFrom(location.hash))
       if (location.search !== known.current) {
         known.current = location.search
         setScenario(parseScenario(location.search))
@@ -56,13 +58,24 @@ export function App() {
 
   useEffect(() => {
     document.title = PAGES[page]
+    const target = section && document.getElementById(section)
+    if (target) {
+      settled.current = true
+      const show = () => target.scrollIntoView({ behavior: 'instant' })
+      show()
+      target.focus({ preventScroll: true })
+      // On a first visit the fonts arrive after this and move the text.
+      let stale = document.fonts.status === 'loaded'
+      if (!stale) void document.fonts.ready.then(() => { if (!stale) show() })
+      return () => { stale = true }
+    }
     // Leave the first page alone: the browser already put the reader where they were.
     if (settled.current) {
       scrollTo({ top: 0, behavior: 'instant' })
       main.current?.focus({ preventScroll: true })
     }
     settled.current = true
-  }, [page])
+  }, [page, section])
 
   const open = useCallback((s: Scenario) => {
     setScenario(s)
