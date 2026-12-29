@@ -3,6 +3,8 @@ import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
 import { BATCH_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_SOURCE } from '../engine/calibration'
 import { DESKTOP, FITTED, HELD_OUT, Measured, missOf } from '../components/Measured'
+import { OneChanges } from '../components/OneChanges'
+import { PROCESSOR_SOURCE, RTX_5090_TESTERS } from '../engine/spread'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, USABLE_MEMORY } from '../engine/decode'
 import { percent } from '../format'
 
@@ -12,6 +14,8 @@ const FORMULAS: [ReactNode, ReactNode, string][] = [
   ['Time per token', 'bytes ÷ real bandwidth + operations ÷ real compute + a fixed cost per layer', 'Within a layer the two hardly overlap, so their times add up.'],
   ['Speed', '1 ÷ time per token for each user, times users for the total', 'When reading is the longer one, the setup is memory-bound.'],
 ]
+
+const layerCosts = RTX_5090_TESTERS.map((t) => Math.round(t.layerSeconds * 1e6))
 
 const CHAPTERS: Chapter[] = [
   {
@@ -33,7 +37,7 @@ const CHAPTERS: Chapter[] = [
       <p>At home most people run llama.cpp or an app built on it. It spends longer on each layer than server software, and its “4-bit” files hold about 4.9 bits per weight. The model counts both.</p>
       <p>Those costs were tuned on an <Out href={LLAMA_APPLE_SOURCE}>M4 Max</Out> and on GeForce cards from two testers: an <Out href={RTX4090_2025_SOURCE}>RTX 4090</Out> and <Out href={RTX5090_SOURCE}>5090</Out> from one, <Out href={GEFORCE_2026_SOURCE}>a 3090 and a 5090</Out> from the other. The two disagree about the 5090, so the model sits between them.</p>
       <p>The chart shows only results kept out of the tuning, with our worst miss for each chip and format: within {missOf(DESKTOP)}. Most of the large misses are estimates that are too fast for older versions of llama.cpp, in <Out href={RTX4090_SOURCE}>4 bits</Out> and in <Out href={GEFORCE_8BIT_SOURCE}>8 bits</Out>. The 8-bit results are from 2023, the only ones we found.</p>
-      <p>Against <Out href={LLAMA_CUDA_SOURCE}>two</Out> <Out href={GEFORCE_LONG_SOURCE}>sets</Out> of 4-bit results from 2025, the estimates are within 11% on an RTX 3090 and 4090. On a 5090 one set matches and the other ran up to a fifth slower than we say.</p>
+      <p>Against <Out href={LLAMA_CUDA_SOURCE}>two</Out> <Out href={GEFORCE_LONG_SOURCE}>sets</Out> of 4-bit results from 2025, the estimates are within 11% on an RTX 3090 and 4090. On a 5090 one tester matches and two ran up to a fifth slower than we say.</p>
       <p>Mixture-of-experts models are rougher, up to a third too fast on an RTX 5090 or a Mac. How much a long chat slows a Mac comes from an <Out href={M2_ULTRA_SOURCE}>M2 Ultra</Out> tested up to 32K tokens, whose speeds are otherwise a check. We found no such test of an M4 Max that we could use.</p>
     </>,
   },
@@ -44,6 +48,16 @@ const CHAPTERS: Chapter[] = [
       <p>When chips share a model, the range also covers both measured costs of sharing, which differ by 3×.</p>
       <p>We found too few usable results for the MI355X, Rubin and Groq’s rack, so their ranges cover every miss on this page. A range records past errors. It is not a guarantee.</p>
     </>,
+  },
+  {
+    id: 'same-card', title: 'Why your PC may be faster or slower', figure: <OneChanges />,
+    body: <>
+      <p>Two people ran the same 7B file on an <Out href={LLAMA_CUDA_SOURCE}>RTX 5090</Out>. One got 249 tokens per second and the other 300. The chart shows what a single change was worth when one person tested it on one card.</p>
+      <p>Power is not the reason on a 5090: a third less of it cost 1%. An RTX 3090 held to 250 W does lose speed. The processor matters little too. <Out href={PROCESSOR_SOURCE}>Nine of them</Out> with an RTX 4090 were about 5% apart.</p>
+      <p>What the slow 5090s share is a longer pause on each layer: {layerCosts[2]} to {layerCosts[0]} millionths of a second for three testers, against {layerCosts[4]} and {layerCosts[3]} for the other two. It is the same for a 1B model and a 32B one, so small models lose the most. We don’t know what causes it. One of the slow testers has a 4090 on the same kind of processor, and that card runs as fast as we expect.</p>
+      <p>If your 5090 is well below the estimate, update llama.cpp, close other apps that use the GPU, and compare with Linux if you can.</p>
+    </>,
+    note: 'The Windows result is from vLLM inside WSL, not from a native Windows app.',
   },
   {
     id: 'model', title: 'The model',

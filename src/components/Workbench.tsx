@@ -65,7 +65,7 @@ function TimeStrip({ result: { estimate: e } }: { result: RigResult }) {
 }
 
 /** Where the real speed probably lies, and what that rests on. */
-function LikelyRange({ result: { estimate: e, range } }: { result: RigResult }) {
+function LikelyRange({ result: { estimate: e, range, hardware } }: { result: RigResult }) {
   if (!range) return <p className="border-t border-line px-4 py-3 text-sm text-soft sm:px-5">No range here, because you set the share of bandwidth yourself.</p>
   // The bar runs from zero, so a wide range looks as wide as it is.
   const at = (speed: number) => `${(speed / range.high) * 100}%`
@@ -79,6 +79,7 @@ function LikelyRange({ result: { estimate: e, range } }: { result: RigResult }) 
             : 'There are too few published results for this chip, so this covers our worst misses on others.'}
         </span>{' '}
         <a href="#method" className="underline underline-offset-4">How we check</a>
+        {hardware.memoryKind === 'gddr' && <>{' · '}<a href="#method/same-card" className="underline underline-offset-4">Why PCs differ</a></>}
       </p>
       <div className="relative h-4 bg-[#eceae6]" aria-hidden="true">
         <div className="slats bar absolute inset-y-0 text-wait" style={{ left: at(range.low), right: 0 }} />
