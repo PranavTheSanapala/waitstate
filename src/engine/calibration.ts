@@ -185,6 +185,9 @@ export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
   ...llama(LLAMA2_7B, 'fp4', RTX_3090, LLAMA_CUDA_SOURCE, { 64: 161.89 }, Q4_0),
   ...llama(LLAMA2_7B, 'fp4', RTX_4090, LLAMA_CUDA_SOURCE, { 64: 188.96 }, Q4_0),
   ...llama(LLAMA2_7B, 'fp4', RTX_5090, LLAMA_CUDA_SOURCE, { 64: 300.4 }, Q4_0),
+  // Someone else in the same discussion, August 2025, with both cards at their default power.
+  ...llama(LLAMA2_7B, 'fp4', RTX_3090, LLAMA_CUDA_SOURCE, { 64: 155.36 }, Q4_0),
+  ...llama(LLAMA2_7B, 'fp4', RTX_5090, LLAMA_CUDA_SOURCE, { 64: 248.57 }, Q4_0),
   // Answers of 512 to 8,192 tokens from an empty chat, so half of that on average.
   ...llama(LLAMA3_8B, 'fp16', RTX_4090, RTX4090_SOURCE, { 256: 54.84, 512: 54.34, 2048: 52.63, 4096: 50.88 }),
   ...llama(LLAMA3_8B, 'fp4', RTX_4090, RTX4090_SOURCE, { 256: 130.58, 512: 127.74, 2048: 119.44, 4096: 110.66 }),
