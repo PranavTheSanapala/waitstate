@@ -17,6 +17,8 @@ export const RTX4090_SOURCE = 'https://github.com/XiongjieDai/GPU-Benchmarks-on-
 export const GEFORCE_8BIT_SOURCE = 'https://github.com/ggml-org/llama.cpp/pull/3776'
 export const GEFORCE_LONG_SOURCE = 'https://github.com/ggml-org/llama.cpp/pull/16991'
 export const RTX5090_SOURCE = 'https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/'
+export const RTX4090_2025_SOURCE = 'https://www.hardware-corner.net/rtx-4090-llm-benchmarks/'
+export const GEFORCE_2026_SOURCE = 'https://computingforgeeks.com/rtx-3090-vs-5090-for-local-ai/'
 
 const H100_NVL: HardwareSpec = { ...findHardware('h100')!, id: 'h100-nvl', memoryBytes: 94e9, bandwidth: 3.9e12 }
 
@@ -147,25 +149,32 @@ const llama = (
 /** Q4_0, an older and smaller 4-bit format: 3.56 GiB for the 6.74 billion weights of Llama 2 7B. */
 const Q4_0 = { bytesPerParam: (3.56 * 2 ** 30) / 6.74e9 }
 const FITTED = { fitted: true }
+/** A file whose size was published with its speeds, in GiB. */
+const file = (gib: number, model: ModelSpec) => ({ bytesPerParam: (gib * 2 ** 30) / model.totalParams })
 
 const LLAMA3_8B = findModel('8b')!
 const RTX_4090 = findHardware('rtx4090')!
 const RTX_5090 = findHardware('rtx5090')!
+const QWEN3_14B = findModel('14b')!
+const QWEN3_32B = findModel('32b')!
+const QWEN3_MOE = findModel('30b-a3b')!
+/** The Q4_K_XL files of one tester, who gives their sizes on the RTX 4090 page only. */
+const XL_8B = file(4.79, QWEN3_8B)
+const XL_14B = file(8.53, QWEN3_14B)
+const XL_32B = file(18.64, QWEN3_32B)
+const XL_MOE = file(16.47, QWEN3_MOE)
 
 /**
  * One user with llama.cpp, the usual choice on a desktop. The dense Qwen3 rows on the
  * RTX 5090 and the M4 Max rows set the desktop constants; the rest are checks.
- *
- * The Qwen3 files are Q4_K_XL. Their sizes were not published with the speeds, so they
- * are taken to be as large as Q4_K_M.
  */
 export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
   ...llama(LLAMA2_7B, 'fp16', M4_MAX, LLAMA_APPLE_SOURCE, { 64: 31.64 }, FITTED),
   ...llama(LLAMA2_7B, 'fp8', M4_MAX, LLAMA_APPLE_SOURCE, { 64: 54.05 }, FITTED),
   ...llama(LLAMA2_7B, 'fp4', M4_MAX, LLAMA_APPLE_SOURCE, { 64: 83.06 }, { ...FITTED, ...Q4_0 }),
-  ...llama(QWEN3_8B, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 185.91, 8192: 169.78, 32768: 111.91 }, FITTED),
-  ...llama(findModel('14b')!, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 123.79, 8192: 115.45, 32768: 82.35 }, FITTED),
-  ...llama(findModel('32b')!, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 61.38, 8192: 55.53, 32768: 43.82 }, FITTED),
+  ...llama(QWEN3_8B, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 185.91, 8192: 169.78, 32768: 111.91 }, { ...FITTED, ...XL_8B }),
+  ...llama(QWEN3_14B, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 123.79, 8192: 115.45, 32768: 82.35 }, { ...FITTED, ...XL_14B }),
+  ...llama(QWEN3_32B, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 61.38, 8192: 55.53, 32768: 43.82 }, { ...FITTED, ...XL_32B }),
 
   ...llama(LLAMA2_7B, 'fp16', M4_MAX_32, LLAMA_APPLE_SOURCE, { 64: 24.29 }),
   ...llama(LLAMA2_7B, 'fp8', M4_MAX_32, LLAMA_APPLE_SOURCE, { 64: 43.87 }),
@@ -181,7 +190,18 @@ export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
   ...llama(LLAMA3_8B, 'fp4', RTX_4090, RTX4090_SOURCE, { 256: 130.58, 512: 127.74, 2048: 119.44, 4096: 110.66 }),
   ...llama(LLAMA3_8B, 'fp16', RTX_3090, RTX4090_SOURCE, { 512: 46.51 }),
   ...llama(LLAMA3_8B, 'fp4', RTX_3090, RTX4090_SOURCE, { 512: 111.74 }),
-  ...llama(findModel('30b-a3b')!, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 234.3, 8192: 170.49, 32768: 110.65 }),
+  ...llama(QWEN3_MOE, 'fp4', RTX_5090, RTX5090_SOURCE, { 4096: 234.3, 8192: 170.49, 32768: 110.65 }, XL_MOE),
+  // The same tester's RTX 4090, November 2025.
+  ...llama(QWEN3_8B, 'fp4', RTX_4090, RTX4090_2025_SOURCE, { 4096: 131, 8192: 119.36, 16384: 96.12, 32768: 77.42 }, XL_8B),
+  ...llama(QWEN3_14B, 'fp4', RTX_4090, RTX4090_2025_SOURCE, { 4096: 82.82, 8192: 77.46, 16384: 63.21, 32768: 55.49 }, XL_14B),
+  ...llama(QWEN3_32B, 'fp4', RTX_4090, RTX4090_2025_SOURCE, { 4096: 38.89, 8192: 36.94, 16384: 33.83 }, XL_32B),
+  ...llama(QWEN3_MOE, 'fp4', RTX_4090, RTX4090_2025_SOURCE, { 4096: 195.78, 8192: 171.94, 16384: 130.11, 32768: 102.57 }, XL_MOE),
+  // October 2026, a second tester, on rented cards. Q4_K_M files; the 8B's size is the usual one.
+  // The 5090 at 8K varied by 10% between runs. Rows with an 8-bit cache are left out.
+  ...llama(LLAMA3_8B, 'fp4', RTX_3090, GEFORCE_2026_SOURCE, { 64: 147.1 }, file(4.58, LLAMA3_8B)),
+  ...llama(QWEN3_32B, 'fp4', RTX_3090, GEFORCE_2026_SOURCE, { 64: 38.91, 8256: 35.6, 16448: 32.8 }, file(18.4, QWEN3_32B)),
+  ...llama(LLAMA3_8B, 'fp4', RTX_5090, GEFORCE_2026_SOURCE, { 64: 277.8 }, file(4.58, LLAMA3_8B)),
+  ...llama(QWEN3_32B, 'fp4', RTX_5090, GEFORCE_2026_SOURCE, { 64: 74.52, 8256: 62.83, 16448: 61.8, 32832: 53.3 }, file(18.4, QWEN3_32B)),
   // The only 8-bit results found for a GeForce, from October 2023. The same table has the 4090
   // 16% slower in 4 bits than later versions, so today's 8-bit speeds are probably higher too.
   ...llama(LLAMA2_7B, 'fp8', RTX_3090, GEFORCE_8BIT_SOURCE, { 64: 87.1, 256: 82.33 }),
