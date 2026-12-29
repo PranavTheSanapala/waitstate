@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  GEFORCE_2026_SOURCE, GEFORCE_LONG_SOURCE, MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP,
+  GEFORCE_LONG_SOURCE, LLAMA_CUDA_SOURCE, MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP,
   predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs,
 } from '../src/engine/calibration'
 import { estimateDecode } from '../src/engine/decode'
@@ -45,13 +45,26 @@ describe('one user with llama.cpp', () => {
   const ratio = (p: (typeof home)[number]) => predictedLlamaCpp(p) / p.tokensPerSecond
 
   it.each(home.filter((p) => p.fitted))(`${name}, fitted`, (p) => {
-    expect(miss(ratio(p), 1)).toBeLessThan(0.05)
+    expect(miss(ratio(p), 1)).toBeLessThan(p.hardware.memoryKind === 'gddr' ? 0.17 : 0.03)
   })
 
   it.each(home.filter((p) => !p.fitted && !p.model.moe))(`${name}, left out of the fit`, (p) => {
-    // Current llama.cpp beats our estimate by more than older versions did.
-    if ([GEFORCE_LONG_SOURCE, GEFORCE_2026_SOURCE].includes(p.source)) return expect(miss(ratio(p), 1)).toBeLessThan(0.22)
-    expect(miss(ratio(p), 1)).toBeLessThan(p.hardware.shortName.startsWith('M4') ? 0.07 : 0.16)
+    // The largest are 4 bits on a 4090 in 2024, and on a 5090 that ran slower than others did.
+    expect(miss(ratio(p), 1)).toBeLessThan(p.hardware.shortName.startsWith('M4') ? 0.07 : p.hardware.id === 'm2ultra' ? 0.16 : 0.27)
+  })
+
+  // The earlier constants, from one tester's 5090, missed these by 12% on average.
+  it('is within 10% on average of recent GeForce results left out of the fit', () => {
+    const recent = home.filter((p) => [GEFORCE_LONG_SOURCE, LLAMA_CUDA_SOURCE].includes(p.source))
+    expect(recent).toHaveLength(9)
+    expect(recent.reduce((sum, p) => sum + miss(ratio(p), 1), 0) / recent.length).toBeLessThan(0.1)
+  })
+
+  // Neither tester alone should decide it, so the fit has to run slow for one and fast for the other.
+  it('sits between the two testers of an RTX 5090', () => {
+    const misses = home.filter((p) => p.fitted && p.hardware.id === 'rtx5090').map((p) => ratio(p) - 1)
+    expect(Math.max(...misses)).toBeGreaterThan(0.05)
+    expect(Math.min(...misses)).toBeLessThan(-0.05)
   })
 
   it.each(home.filter((p) => p.model.moe))(`${name}, roughly`, (p) => {
