@@ -1,5 +1,5 @@
 import {
-  GEFORCE_2026_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_CUDA_SOURCE, MEASURED_LLAMA_CPP, RTX5090_SOURCE,
+  GEFORCE_2026_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_CUDA_SOURCE, MEASURED_LLAMA_CPP, RTX5090_OS_SOURCE, RTX5090_SOURCE,
   predictedLlamaCpp, type LlamaCppPoint,
 } from './calibration'
 import { layerSeconds } from './decode'
@@ -47,7 +47,7 @@ export const RTX_5090_TESTERS: readonly { points: readonly LlamaCppPoint[]; laye
   const short = MEASURED_LLAMA_CPP.filter((p) => p.hardware.id === 'rtx5090' && !p.model.moe && p.context <= SHORT_CHAT)
   // Two people posted in one discussion, so there each result is a tester of its own.
   const shared = short.filter((p) => p.source === LLAMA_CUDA_SOURCE).map((p) => [p])
-  const own = [RTX5090_SOURCE, GEFORCE_LONG_SOURCE, GEFORCE_2026_SOURCE].map((source) => short.filter((p) => p.source === source))
+  const own = [RTX5090_SOURCE, GEFORCE_LONG_SOURCE, GEFORCE_2026_SOURCE, RTX5090_OS_SOURCE].map((source) => short.filter((p) => p.source === source))
   return [...shared, ...own]
     .map((points) => ({ points, layerSeconds: points.reduce((sum, p) => sum + impliedLayerSeconds(p), 0) / points.length }))
     .sort((a, b) => b.layerSeconds - a.layerSeconds)

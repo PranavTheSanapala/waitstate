@@ -19,6 +19,7 @@ export const GEFORCE_LONG_SOURCE = 'https://github.com/ggml-org/llama.cpp/pull/1
 export const RTX5090_SOURCE = 'https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/'
 export const RTX4090_2025_SOURCE = 'https://www.hardware-corner.net/rtx-4090-llm-benchmarks/'
 export const GEFORCE_2026_SOURCE = 'https://computingforgeeks.com/rtx-3090-vs-5090-for-local-ai/'
+export const RTX5090_OS_SOURCE = 'https://github.com/ggml-org/llama.cpp/issues/28196'
 
 const H100_NVL: HardwareSpec = { ...findHardware('h100')!, id: 'h100-nvl', memoryBytes: 94e9, bandwidth: 3.9e12 }
 
@@ -41,6 +42,10 @@ const LLAMA2_7B: ModelSpec = {
 }
 const QWEN25_7B: ModelSpec = {
   id: 'qwen25-7b', name: 'Qwen2.5 Coder 7B', totalParams: 7.62e9, activeParams: 7.62e9, layers: 28, heads: 28, kvHeads: 4, headDim: 128,
+}
+/** Three layers in four use linear attention and keep no cache. In an empty chat that hardly shows. */
+const QWEN35_27B: ModelSpec = {
+  id: 'qwen35-27b', name: 'Qwen3.5 27B', totalParams: 26.9e9, activeParams: 26.9e9, layers: 64, heads: 24, kvHeads: 4, headDim: 256,
 }
 const OLMOE: ModelSpec = {
   id: 'olmoe', name: 'OLMoE 1B-7B (MoE)', totalParams: 6.92e9, activeParams: 1.28e9,
@@ -213,6 +218,10 @@ export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
   ...llama(LLAMA3_8B, 'fp4', RTX_3090, GEFORCE_LONG_SOURCE, { 64: 156.16, 32832: 80.87 }, Q4_0),
   ...llama(LLAMA3_8B, 'fp4', RTX_4090, GEFORCE_LONG_SOURCE, { 64: 182.63, 32832: 90.03 }, Q4_0),
   ...llama(LLAMA3_8B, 'fp4', RTX_5090, GEFORCE_LONG_SOURCE, { 64: 228.93, 32832: 115.34 }, Q4_0),
+  // September 2026, the one RTX 5090 whose system is known: Ubuntu 26.04 on the machine itself, driver 610.43,
+  // llama.cpp b10809. Answers of 400 tokens from an empty chat.
+  ...llama(QWEN35_27B, 'fp4', RTX_5090, RTX5090_OS_SOURCE, { 200: 81.82 }, file(15.65, QWEN35_27B)),
+  ...llama(QWEN3_MOE, 'fp4', RTX_5090, RTX5090_OS_SOURCE, { 200: 376.9 }, file(17.28, QWEN3_MOE)),
   // Written 32 tokens at a time after a chat of each length. Only the slowdown of the 7B sets a
   // constant, the Mac's cache cost. Its speeds are a check, and so is all of the 30B.
   ...llama(QWEN25_7B, 'fp8', M2_ULTRA, M2_ULTRA_SOURCE, { 16: 79.68, 4112: 74.7, 8208: 71.31, 16400: 65.93, 32784: 56.83 }),

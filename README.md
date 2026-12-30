@@ -111,15 +111,17 @@ hold the model to every row below:
 | Qwen3 30B-A3B (mixture of experts) in 8 bits on the same M2 Ultra | no | 32%, too fast |
 | Llama 2 7B in 4 bits on an RTX 3090, 4090 and 5090, llama.cpp of 2025, two testers ([source](https://github.com/ggml-org/llama.cpp/discussions/15013)) | no | 4% for one; for the other 8% on the 3090 and 24% on the 5090, too fast |
 | Llama 3 8B on an RTX 3090 and 4090, an older llama.cpp ([source](https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference)) | no | 5% in 16 bits; 27% in 4 bits, too fast |
-| Qwen3 30B-A3B (mixture of experts) in 4 bits on an RTX 4090 and 5090, llama.cpp | no | 11% on the 4090, 30% on the 5090 |
+| Qwen3 30B-A3B (mixture of experts) in 4 bits on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp | no | 11% on the 4090; 30% on the 5090, too fast |
+| Qwen3.5 27B in 4 bits on an RTX 5090 under Ubuntu 26.04, empty chat, llama.cpp of September 2026 ([source](https://github.com/ggml-org/llama.cpp/issues/28196)) | no | 1% |
+| Qwen3 30B-A3B on the same card, empty chat | no | 36%, too slow |
 | Llama 2 7B in 4 bits on an H100 under llama.cpp, where we assume server software | no | about 80% too fast |
 
 Testers of the same GeForce card disagree by about 20%. On an RTX 5090 with an empty chat, two of them get
 229 and 278 tok/s from Llama 3 8B, and the slower one had the smaller file. The constants sit between them, so a well-tuned PC may
 beat the estimate by 10 to 15%.
 
-[`src/engine/spread.ts`](src/engine/spread.ts) looks at why. Of five RTX 5090 testers, three lose the same extra time on
-every layer (about 45 µs against 14 to 27 µs for the other two), from a 1B model to a 32B one. So it is a fixed delay and not slow
+[`src/engine/spread.ts`](src/engine/spread.ts) looks at why. Of six RTX 5090 testers, three lose the same extra time on
+every layer (about 45 µs against 14 to 27 µs for the other three), from a 1B model to a 32B one. So it is a fixed delay and not slow
 memory, and small models suffer most. Its cause is not known. Power limits are ruled out on this card (1% between 400 and 600 W).
 The processor is unlikely to be all of it: one slow tester's RTX 4090, on the same model of processor, is as fast as estimated. Tests that changed one
 thing found 15% from Windows (WSL) to Linux, 5% from a newer llama.cpp and 4% from flash attention.

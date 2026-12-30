@@ -6,9 +6,9 @@ const micro = (seconds: number) => seconds * 1e6
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
 describe('the same RTX 5090 in different PCs', () => {
-  it('splits five testers into three slow ones and two fast ones', () => {
+  it('splits six testers into three slow ones and three fast ones', () => {
     const cost = RTX_5090_TESTERS.map((t) => micro(t.layerSeconds))
-    expect(cost).toHaveLength(5)
+    expect(cost).toHaveLength(6)
     for (const c of cost.slice(0, 3)) expect(c).toBeGreaterThan(40)
     for (const c of cost.slice(3)) expect(c).toBeLessThan(30)
   })
