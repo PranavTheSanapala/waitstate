@@ -54,8 +54,8 @@ export function speedRange(w: Workload): SpeedRange | null {
   const desktop = isDesktop(w.hardware)
   const alike = CHECKS.filter((c) => {
     if (unchecked) return true
-    // Mixtures of experts miss in their own way, whatever they run on.
-    if (c.moe) return !!w.model.moe
+    // Mixtures of experts miss in their own way, and llama.cpp at home not as servers do.
+    if (c.moe) return !!w.model.moe && c.desktop === desktop
     if (c.quant !== w.quant) return false
     // Servers have only two results in 8 bits, so there the desktop ones count as well.
     if (c.desktop !== desktop && (desktop || c.quant !== 'fp8')) return false

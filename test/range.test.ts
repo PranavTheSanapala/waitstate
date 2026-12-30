@@ -53,6 +53,15 @@ describe('the likely range', () => {
     expect(speedRange(setup({ quant: 'fp8' }))!.results).toBeGreaterThan(dense.length)
   })
 
+  it('judges a mixture of experts on a server without the results from home', () => {
+    const model = findModel('30b-a3b')!
+    const server = speedRange(setup({ model }))!
+    const home = speedRange(setup({ model, quant: 'fp4', hardware: findHardware('rtx5090')! }))!
+    // One RTX 5090 ran it 57% faster than we say. No server did anything like that.
+    expect(home.high / estimateDecode(setup({ model, quant: 'fp4', hardware: findHardware('rtx5090')! })).tokensPerSecondPerUser).toBeGreaterThan(1.5)
+    expect(server.high / estimateDecode(setup({ model })).tokensPerSecondPerUser).toBeLessThan(1.3)
+  })
+
   it('is widest, and says so, for a chip nobody has checked', () => {
     const r = speedRange(setup({ hardware: findHardware('mi355x')! }))!
     expect(r.basis).toBe('unchecked')
