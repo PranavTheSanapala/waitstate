@@ -106,10 +106,10 @@ const CASES: Case[] = [
   },
   {
     icon: <StackIcon />, ask: 'What does on-chip memory buy you?',
-    scenario: parseScenario('?model=70b&quant=fp8&gpu=groq-rack&vs=h100&batch=1&ctx=4096'),
+    scenario: parseScenario('?model=70b&quant=fp8&gpu=groq-rack&vs=h200&batch=1&ctx=4096'),
     answer: (s) => {
-      const [groq, h100] = evaluate(s)
-      return `About ${num(groq!.estimate.tokensPerSecondPerUser / h100!.estimate.tokensPerSecondPerUser)} times the speed for one user on a 70B model. It takes a rack of ${CHIPS_PER_RACK} chips.`
+      const [groq, h200] = evaluate(s)
+      return `About ${num(groq!.estimate.tokensPerSecondPerUser / h200!.estimate.tokensPerSecondPerUser)} times the speed of an H200 for one user on a 70B model. It takes a rack of ${CHIPS_PER_RACK} chips.`
     },
   },
 ]

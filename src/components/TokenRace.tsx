@@ -19,7 +19,7 @@ const clock = (s: number, total: number) => (total >= 1 ? `${s.toFixed(1)} s` : 
 
 export function TokenRace() {
   const [model, setModel] = useState<'8b' | '70b'>('70b')
-  const [chips, setChips] = useState(['h100', 'rubin', 'groq-rack'])
+  const [chips, setChips] = useState(['h200', 'rubin', 'groq-rack'])
   const [run, setRun] = useState(0)
   const [elapsed, setElapsed] = useState(0)
   const still = useStill()
