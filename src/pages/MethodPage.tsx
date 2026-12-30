@@ -6,6 +6,8 @@ import { DESKTOP, FITTED, HELD_OUT, Measured, missOf } from '../components/Measu
 import { OneChanges } from '../components/OneChanges'
 import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, USABLE_MEMORY } from '../engine/decode'
+import { PUBLISHED_FILES, predictedGigabytes, type PublishedFile } from '../engine/files'
+import { findModel } from '../engine/models'
 import { percent } from '../format'
 
 const FORMULAS: [ReactNode, ReactNode, string][] = [
@@ -16,6 +18,33 @@ const FORMULAS: [ReactNode, ReactNode, string][] = [
 ]
 
 const layerCosts = RTX_5090_TESTERS.map((t) => Math.round(t.layerSeconds * 1e6))
+
+const FORMAT: Record<PublishedFile['format'], string> = { nvfp4: 'NVFP4', mxfp4: 'MXFP4', awq: 'AWQ', fp8: 'FP8' }
+const gigabytes = (n: number) => `${n.toFixed(n < 100 ? 1 : 0)} GB`
+const worstFile = Math.max(...PUBLISHED_FILES.map((f) => Math.abs(predictedGigabytes(f) / f.gigabytes - 1)))
+
+function Files() {
+  return (
+    <table className="w-full border-collapse text-left">
+      <thead>
+        <tr className="border-b border-line text-sm text-soft">
+          <th scope="col" className="py-2 pr-3 font-normal">Model file</th>
+          <th scope="col" className="py-2 pr-3 text-right font-normal">Published</th>
+          <th scope="col" className="py-2 text-right font-normal">Ours</th>
+        </tr>
+      </thead>
+      <tbody>
+        {PUBLISHED_FILES.map((f) => (
+          <tr key={f.source} className="border-b border-line last:border-b-0">
+            <th scope="row" className="py-2.5 pr-3 font-normal"><Out href={f.source}>{findModel(f.model)!.name}, {FORMAT[f.format]}</Out></th>
+            <td className="mono py-2.5 pr-3 text-right whitespace-nowrap">{gigabytes(f.gigabytes)}</td>
+            <td className="mono py-2.5 text-right whitespace-nowrap">{gigabytes(predictedGigabytes(f))}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
 
 const CHAPTERS: Chapter[] = [
   {
@@ -29,6 +58,15 @@ const CHAPTERS: Chapter[] = [
       <p>The fairest test uses results the model never saw. For <Out href={BATCH_SOURCE}>1 to 64 users on one H100</Out>, the estimates for Qwen3 8B land within {missOf(HELD_OUT)}. A small mixture-of-experts model is within 30%.</p>
       <p>For <Out href={FULL_LOAD_SOURCE}>NVIDIA’s fully loaded servers</Out>, a 70B model on one or two GPUs is within 25%, and so is a 31B model on Groq chips.</p>
       <p>The model was tuned on Llama 3.1 8B from the first source, one 32B run on four GPUs, and <Out href={MEASURED_SOURCE}>one-user tests on an H100 NVL</Out>. It matches the one-user tests within {missOf(FITTED)}, which shows a good fit and not an independent check.</p>
+    </>,
+  },
+  {
+    id: 'sizes', title: 'How big a 4-bit model really is', figure: <Files />,
+    note: 'Sizes come from the file lists on Hugging Face, looked up in December 2026, some of them in copies saved earlier. Llama 3.3 70B and Qwen3 Coder 30B have the same shape as the models named here.',
+    body: <>
+      <p>Four bits per weight is not the whole file. Small groups of weights share a scale, which adds half a bit to each weight in NVIDIA’s NVFP4 and less in AMD’s MXFP4 and in AWQ. The model uses NVFP4 on a B200 and Rubin, MXFP4 on an MI355X and AWQ on chips without 4-bit units.</p>
+      <p>Files for servers also keep two tables in 16 bits: the one that turns words into numbers and the one that turns them back. Small models feel it most. Llama 3.1 8B averages 6 bits per weight and Llama 3.1 405B 4.6.</p>
+      <p>None of this was tuned. It follows from each format’s definition, and lands within {percent(worstFile)} of the files people download. Speeds in 4 bits are a separate matter: we have only two server results to check them against.</p>
     </>,
   },
   {

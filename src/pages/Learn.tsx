@@ -22,7 +22,7 @@ function FullRead({ scenario }: { scenario: Scenario }) {
         <div className="slats absolute inset-0 text-wait" />
         <div className="slats read absolute inset-0 text-ink" onAnimationIteration={() => setCount((n) => (n % WORDS.length) + 1)} />
       </div>
-      <p className="mt-3 text-soft">{num(findModel('8b')!.totalParams / 1e9)} billion weights, {bytes(e.weightBytes)}, read in full each time</p>
+      <p className="mt-3 text-soft">{num(findModel('8b')!.totalParams / 1e9)} billion weights, {bytes(e.weightReadBytes)} to read each time</p>
       <p className="mt-5 min-h-[2.6em] text-[clamp(21px,2.4vw,28px)] leading-tight tracking-[-.02em]" aria-hidden="true">{WORDS.slice(0, count).join(' ')}</p>
     </div>
   )
@@ -70,7 +70,7 @@ function Histories() {
   const [context, setContext] = useState<number>(4096)
   const e = evaluate({ ...CHATS, context })[0]!.estimate
   const history = e.kvBytesPerUser * CHATS.users
-  const all = e.weightBytes + history
+  const all = e.weightReadBytes + history
   return (
     <div className="grid gap-5">
       <label className="block">
@@ -81,11 +81,11 @@ function Histories() {
       <div>
         <div className="mb-2">Read from memory for one round of tokens: {bytes(all)}</div>
         <div className="flex h-12 gap-1">
-          <div className="slats bar text-ink" style={{ width: `${(e.weightBytes / all) * 100}%` }} />
+          <div className="slats bar text-ink" style={{ width: `${(e.weightReadBytes / all) * 100}%` }} />
           <div className="slats bar text-wait" style={{ width: `${(history / all) * 100}%` }} />
         </div>
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
-          <span className="inline-flex items-center gap-2"><span className="size-3 bg-ink" />The model, {bytes(e.weightBytes)}</span>
+          <span className="inline-flex items-center gap-2"><span className="size-3 bg-ink" />The model, {bytes(e.weightReadBytes)}</span>
           <span className="inline-flex items-center gap-2"><span className="size-3 bg-wait" />{CHATS.users} chat histories, {bytes(history)}</span>
         </div>
       </div>
@@ -101,7 +101,7 @@ function Quantized() {
   return (
     <div className="grid gap-5">
       {rows.map(({ quant, e }) => (
-        <Meter key={quant} label={`${QUANT_LABEL[quant]}, ${bytes(e.weightBytes)} to read`} value={`${num(e.tokensPerSecondPerUser)} tok/s`} share={e.tokensPerSecondPerUser / best} />
+        <Meter key={quant} label={`${QUANT_LABEL[quant]}, ${bytes(e.weightReadBytes)} to read`} value={`${num(e.tokensPerSecondPerUser)} tok/s`} share={e.tokensPerSecondPerUser / best} />
       ))}
     </div>
   )

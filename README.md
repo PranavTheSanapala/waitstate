@@ -77,6 +77,9 @@ total        = users / step time
 - **A layer has a fixed cost:** 20 µs, or 60 µs with experts to route to, plus 70 µs when several chips share it.
 - **Desktop chips are assumed to run llama.cpp.** That costs 25 µs a layer on a GeForce and 90 µs on a Mac, and reading the
   cache takes 1.2 times as long as its size suggests on a GeForce (1.4 with experts) and 1.7 times on a Mac. Its files are bigger than their names: 8.5 bits per weight for Q8_0 and about 4.9 for Q4_K_M.
+- **A 4-bit weight on a server takes more than 4 bits.** Its scales make it 4.5 in NVFP4 (B200, Rubin), 4.25 in MXFP4 (MI355X)
+  and 4.16 in AWQ (chips without 4-bit units). In 4 and 8 bits, the word table and the output layer stay in 16. That puts
+  nine published files within 1% ([`src/engine/files.ts`](src/engine/files.ts)), with nothing tuned.
 - **The KV cache matters.** The usual shortcut, `2 × batch / bytes per parameter`, says enough users always make a
   chip compute-bound. Each user also brings a history that must be read for every token. At 4K tokens of context, an
   8B model on an H100 stays memory-bound however many users share it.

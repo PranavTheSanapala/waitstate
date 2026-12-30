@@ -15,7 +15,7 @@ interface Props {
 const HINT: Record<Precision, string> = {
   fp16: 'Full quality, 2 bytes per weight',
   fp8: 'Half the size, almost the same quality',
-  fp4: 'About a quarter of the size, some quality lost',
+  fp4: 'About a third of the size, some quality lost',
 }
 
 function Field({ label, htmlFor, value, children }: { label: string; htmlFor: string; value?: string; children: ReactNode }) {

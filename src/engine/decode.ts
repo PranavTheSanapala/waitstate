@@ -90,6 +90,8 @@ export interface DecodeEstimate {
   /** Fewest units that hold this workload. */
   unitsNeeded: number
   weightBytes: number
+  /** Bytes of the weights that one step reads. Less than weightBytes when some are not needed. */
+  weightReadBytes: number
   kvBytesPerUser: number
   usableBytes: number
 
@@ -208,6 +210,7 @@ export function estimateDecode(w: Workload): DecodeEstimate {
     maxUsers,
     unitsNeeded: Math.max(1, Math.ceil(neededBytes / unitBytes)),
     weightBytes,
+    weightReadBytes: weightsRead,
     kvBytesPerUser,
     usableBytes,
     stepSeconds,
