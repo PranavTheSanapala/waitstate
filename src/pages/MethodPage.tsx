@@ -4,7 +4,7 @@ import { Out } from '../components/bits'
 import { BATCH_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RTX5090_SOURCE } from '../engine/calibration'
 import { DESKTOP, FITTED, HELD_OUT, Measured, missOf } from '../components/Measured'
 import { OneChanges } from '../components/OneChanges'
-import { PROCESSOR_SOURCE, RTX_5090_TESTERS } from '../engine/spread'
+import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, USABLE_MEMORY } from '../engine/decode'
 import { percent } from '../format'
 
@@ -53,11 +53,12 @@ const CHAPTERS: Chapter[] = [
     id: 'same-card', title: 'Why your PC may be faster or slower', figure: <OneChanges />,
     body: <>
       <p>Two people ran the same 7B file on an <Out href={LLAMA_CUDA_SOURCE}>RTX 5090</Out>. One got 249 tokens per second and the other 300. The chart shows what a single change was worth when one person tested it on one card.</p>
+      <p>Check first what else is using the card. On <Out href={RTX5090_OS_SOURCE}>one Windows PC</Out> a chat app took more than a third of a 5090’s speed while it was writing, and over a quarter when it sat idle. Its owner had first blamed Windows. With the app closed, Ubuntu was only about {Math.round(gain(WINDOWS_TO_LINUX) * 100)}% faster, and part of that may be the different program used there.</p>
       <p>Power is not the reason on a 5090: a third less of it cost 1%. An RTX 3090 held to 250 W does lose speed. The processor matters little too. <Out href={PROCESSOR_SOURCE}>Nine of them</Out> with an RTX 4090 were about 5% apart.</p>
-      <p>What the slow 5090s share is a longer pause on each layer: {layerCosts[2]} to {layerCosts[0]} millionths of a second for three testers, against {layerCosts[5]} to {layerCosts[3]} for the other three. It is the same for a 1B model and a 32B one, so small models lose the most. We don’t know what causes it. One of the slow testers has a 4090 on the same kind of processor, and that card runs as fast as we expect.</p>
-      <p>If your 5090 is well below the estimate, update llama.cpp, close other apps that use the GPU, and compare with Linux if you can.</p>
+      <p>What the slow 5090s share is a longer pause on each layer: {layerCosts[2]} to {layerCosts[0]} millionths of a second for three testers, against {layerCosts[5]} to {layerCosts[3]} for the other three. It is the same for a 1B model and a 32B one, so small models lose the most. We don’t know what causes it, or whether those testers had other apps open. One of the slow testers has a 4090 on the same kind of processor, and that card runs as fast as we expect.</p>
+      <p>If your card is well below the estimate, run <code className="mono">nvidia-smi</code> before you load a model. It should show close to 0% in use. If not, close browsers, chat apps and anything else with a window that moves. Then update llama.cpp.</p>
     </>,
-    note: 'The Windows result is from vLLM inside WSL, not from a native Windows app.',
+    note: 'The Windows (WSL) result is from vLLM. The two at the top are from Ollama running directly on it.',
   },
   {
     id: 'model', title: 'The model',

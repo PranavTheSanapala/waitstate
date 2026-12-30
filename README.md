@@ -124,7 +124,8 @@ beat the estimate by 10 to 15%.
 every layer (about 45 µs against 14 to 27 µs for the other three), from a 1B model to a 32B one. So it is a fixed delay and not slow
 memory, and small models suffer most. Its cause is not known. Power limits are ruled out on this card (1% between 400 and 600 W).
 The processor is unlikely to be all of it: one slow tester's RTX 4090, on the same model of processor, is as fast as estimated. Tests that changed one
-thing found 15% from Windows (WSL) to Linux, 5% from a newer llama.cpp and 4% from flash attention.
+thing found 61% from closing a chat app that was drawing on the same card (38% when it was idle), 15% from Windows (WSL) to Linux, 5% from a newer llama.cpp and 4% from flash attention.
+On one PC with nothing else on the card, Ubuntu was 5% faster than Windows, with a different program on each side.
 
 The cost of sharing a model between chips is the weakest figure: two engines on the same four GPUs differed by 3×.
 No usable result was found for the MI355X or Rubin. Prompt processing and speculative decoding are left out.

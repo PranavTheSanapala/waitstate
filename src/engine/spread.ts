@@ -21,6 +21,10 @@ export interface OneChange {
 }
 
 export const ONE_CHANGE: readonly OneChange[] = [
+  // One PC within one hour: Ollama 0.34 on Windows 11, driver 616.64. The app was a chat client, first while
+  // it streamed text and then with nothing going on. Passes per second, so tokens without drafting.
+  { change: 'Closing an app that is drawing', setup: 'RTX 5090, 27B, Windows', source: RTX5090_OS_SOURCE, slow: 47.5, fast: 76.7 },
+  { change: 'Closing the same app when idle', setup: 'RTX 5090, 27B, Windows', source: RTX5090_OS_SOURCE, slow: 55.4, fast: 76.7 },
   // The Windows side ran vLLM inside WSL, so it says nothing about a native Windows build.
   { change: 'Windows (WSL) to Ubuntu', setup: 'RTX 5090, 27B, vLLM', source: WSL_SOURCE, slow: 48.43, fast: 55.76 },
   { change: 'Closing apps that use the GPU', setup: 'RTX 3060, 7B, in WSL', source: LLAMA_CUDA_SOURCE, slow: 67.27, fast: 75.58 },
@@ -30,7 +34,13 @@ export const ONE_CHANGE: readonly OneChange[] = [
   { change: 'Power limit, 400 to 600 W', setup: 'RTX 5090, 7B', source: LLAMA_CUDA_SOURCE, slow: 245.02, fast: 248.57 },
 ]
 
-export const gain = ({ slow, fast }: OneChange): number => fast / slow - 1
+/**
+ * The same PC and file with that app closed, then started from Ubuntu. Not in the list above:
+ * the program changed as well, from Ollama 0.34 to llama-server b10809.
+ */
+export const WINDOWS_TO_LINUX = { slow: 76.7, fast: 80.8, source: RTX5090_OS_SOURCE }
+
+export const gain = ({ slow, fast }: Pick<OneChange, 'slow' | 'fast'>): number => fast / slow - 1
 
 /**
  * The fixed time per layer that would make the estimate match a result exactly.
