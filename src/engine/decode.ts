@@ -1,16 +1,30 @@
 import { computePrecision, isDesktop, type HardwareSpec, type Precision } from './hardware'
 import type { ModelSpec } from './models'
 
-const SERVER_BYTES: Record<Precision, number> = { fp16: 2, fp8: 1, fp4: 0.5 }
+/**
+ * A 4-bit weight on a server brings a share of a scale: 8 bits for every 16 weights in NVFP4,
+ * 8 bits for 32 in AMD's MXFP4, and 20 bits (a scale and a zero point) for 128 in AWQ, which
+ * suits chips that have no 4-bit units. files.ts holds published files to these sizes.
+ */
+export const FOUR_BIT_BYTES = { nvfp4: 4.5 / 8, mxfp4: 4.25 / 8, awq: (4 + 20 / 128) / 8 }
+/** Servers keep the word table and the output layer in 16 bits when they shrink the rest. */
+const TABLE_BYTES = 2
 /**
  * llama.cpp files carry scales beside the weights. Q8_0 takes 34 bytes for 32 weights.
  * Q4_K_M, the usual 4-bit download, takes 4.9 bits: 4.58 GiB for Llama 3 8B.
  */
 const DESKTOP_BYTES: Record<Precision, number> = { fp16: 2, fp8: 34 / 32, fp4: 4.9 / 8 }
 
-/** Stored bytes for one weight, in the files this kind of chip usually runs. */
-export const bytesPerParam = (hw: HardwareSpec, quant: Precision): number =>
-  (isDesktop(hw) ? DESKTOP_BYTES : SERVER_BYTES)[quant]
+/**
+ * Stored bytes for one weight, in the files this kind of chip usually runs. On a desktop it
+ * is the average over the file. On a server it leaves out the two tables kept in 16 bits.
+ */
+export function bytesPerParam(hw: HardwareSpec, quant: Precision): number {
+  if (isDesktop(hw)) return DESKTOP_BYTES[quant]
+  if (quant !== 'fp4') return quant === 'fp8' ? 1 : 2
+  if (hw.flops.fp4 === undefined) return FOUR_BIT_BYTES.awq
+  return hw.id === 'mi355x' ? FOUR_BIT_BYTES.mxfp4 : FOUR_BIT_BYTES.nvfp4
+}
 
 /** The KV cache is kept in 16 bits whatever the weights use, as servers do by default. */
 export const KV_BYTES = 2
@@ -65,7 +79,7 @@ export interface Workload {
   efficiency?: number
   /** Overrides SPLIT_LAYER_SECONDS, to try the two ends of what was measured. */
   splitLayerSeconds?: number
-  /** Overrides the stored size of a weight, for a file whose real size is known. */
+  /** Overrides the average stored size of a weight, for a file whose real size is known. */
   bytesPerParam?: number
 }
 
@@ -120,6 +134,23 @@ export function paramsRead(m: ModelSpec, users: number): number {
   return shared + expertParams * (1 - (1 - share) ** users)
 }
 
+/**
+ * Bytes the weights take in memory, and bytes of them read in one step. The output layer
+ * is read for every token. The word table is only looked up, so in 8 and 4 bits it is not
+ * counted as read. In 16 bits it is: the bandwidth figure was fitted that way, and leaving
+ * it out there fits the measurements no better (3.5% off at worst instead of 3.1%).
+ */
+export function weightTraffic({ model, hardware: hw, quant, bytesPerParam: known }: Workload, users: number): { stored: number; read: number } {
+  const size = known ?? bytesPerParam(hw, quant)
+  const params = paramsRead(model, users)
+  if (known !== undefined || quant === 'fp16' || isDesktop(hw)) return { stored: model.totalParams * size, read: params * size }
+  const table = model.tableParams ?? 0
+  return {
+    stored: (model.totalParams - 2 * table) * size + 2 * table * TABLE_BYTES,
+    read: (params - 2 * table) * size + table * TABLE_BYTES,
+  }
+}
+
 /** Time to read a byte of the cache, against a byte of the weights. */
 const cacheCost = (hw: HardwareSpec, model: ModelSpec): number => {
   if (hw.memoryKind === 'gddr') return model.moe ? GEFORCE_MOE_CACHE_COST : DESKTOP_CACHE_COST.gddr
@@ -144,9 +175,13 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const chips = hw.chipsPerUnit * w.units
   const efficiency = w.efficiency ?? BANDWIDTH_EFFICIENCY
   const precision = computePrecision(hw, w.quant)
-  const weightSize = w.bytesPerParam ?? bytesPerParam(hw, w.quant)
+  // Tensor sharding: one batch, all chips on it. Pipeline sharding: users split
+  // into one group per chip, and each group sees one chip at a time.
+  const pipeline = hw.sharding === 'pipeline'
+  const group = pipeline ? Math.ceil(users / chips) : users
+  const lanes = pipeline ? 1 : chips
 
-  const weightBytes = model.totalParams * weightSize
+  const { stored: weightBytes, read: weightsRead } = weightTraffic(w, group)
   const kvBytesPerUser = kvBytesPerToken(model) * context
   const unitBytes = hw.memoryBytes * hw.chipsPerUnit * USABLE_MEMORY
   const usableBytes = unitBytes * w.units
@@ -158,14 +193,7 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const peakFlops = chipFlops * chips
   const effectiveBandwidth = hw.bandwidth * chips * efficiency
 
-  // Tensor sharding: one batch, all chips on it. Pipeline sharding: users split
-  // into one group per chip, and each group sees one chip at a time.
-  const pipeline = hw.sharding === 'pipeline'
-  const group = pipeline ? Math.ceil(users / chips) : users
-  const lanes = pipeline ? 1 : chips
-
   const flops = flopsPerToken(model, context)
-  const weightsRead = paramsRead(model, group) * weightSize
   const cacheRead = group * kvBytesPerUser
   const bytesRead = weightsRead + cacheRead
   const memorySeconds = (weightsRead + cacheRead * cacheCost(hw, model)) / (hw.bandwidth * lanes * efficiency)

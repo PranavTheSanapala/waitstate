@@ -6,6 +6,12 @@ export interface ModelSpec {
   totalParams: number
   /** Parameters one token uses. Equal to totalParams for dense models. */
   activeParams: number
+  /**
+   * Weights in the word table that turns tokens into numbers: vocabulary times width, from
+   * the model's config. The output layer that turns them back is a second one of this size.
+   * Left out for models only used to check 16-bit or llama.cpp speeds, which don't need it.
+   */
+  tableParams?: number
   layers: number
   heads: number
   kvHeads: number
@@ -17,19 +23,19 @@ export interface ModelSpec {
 const B = 1e9
 
 export const MODELS: readonly ModelSpec[] = [
-  { id: '8b', name: 'Llama 3.1 8B', totalParams: 8.03 * B, activeParams: 8.03 * B, layers: 32, heads: 32, kvHeads: 8, headDim: 128 },
-  { id: '14b', name: 'Qwen3 14B', totalParams: 14.8 * B, activeParams: 14.8 * B, layers: 40, heads: 40, kvHeads: 8, headDim: 128 },
-  { id: '30b-a3b', name: 'Qwen3 30B-A3B (MoE)', totalParams: 30.5 * B, activeParams: 3.3 * B, layers: 48, heads: 32, kvHeads: 4, headDim: 128, moe: { experts: 128, perToken: 8 } },
-  { id: '32b', name: 'Qwen3 32B', totalParams: 32.8 * B, activeParams: 32.8 * B, layers: 64, heads: 64, kvHeads: 8, headDim: 128 },
-  { id: '70b', name: 'Llama 3.1 70B', totalParams: 70.6 * B, activeParams: 70.6 * B, layers: 80, heads: 64, kvHeads: 8, headDim: 128 },
-  { id: '405b', name: 'Llama 3.1 405B', totalParams: 405.9 * B, activeParams: 405.9 * B, layers: 126, heads: 128, kvHeads: 8, headDim: 128 },
+  { id: '8b', name: 'Llama 3.1 8B', totalParams: 8.03 * B, activeParams: 8.03 * B, tableParams: 128256 * 4096, layers: 32, heads: 32, kvHeads: 8, headDim: 128 },
+  { id: '14b', name: 'Qwen3 14B', totalParams: 14.8 * B, activeParams: 14.8 * B, tableParams: 151936 * 5120, layers: 40, heads: 40, kvHeads: 8, headDim: 128 },
+  { id: '30b-a3b', name: 'Qwen3 30B-A3B (MoE)', totalParams: 30.5 * B, activeParams: 3.3 * B, tableParams: 151936 * 2048, layers: 48, heads: 32, kvHeads: 4, headDim: 128, moe: { experts: 128, perToken: 8 } },
+  { id: '32b', name: 'Qwen3 32B', totalParams: 32.8 * B, activeParams: 32.8 * B, tableParams: 151936 * 5120, layers: 64, heads: 64, kvHeads: 8, headDim: 128 },
+  { id: '70b', name: 'Llama 3.1 70B', totalParams: 70.6 * B, activeParams: 70.6 * B, tableParams: 128256 * 8192, layers: 80, heads: 64, kvHeads: 8, headDim: 128 },
+  { id: '405b', name: 'Llama 3.1 405B', totalParams: 405.9 * B, activeParams: 405.9 * B, tableParams: 128256 * 16384, layers: 126, heads: 128, kvHeads: 8, headDim: 128 },
 ]
 
 export const CUSTOM_MIN_B = 1
 export const CUSTOM_MAX_B = 700
 
 /**
- * A dense model of any size. Its layer and head counts are interpolated between
+ * A dense model of any size. Its layer, head and vocabulary sizes are interpolated between
  * the dense presets, so its KV cache is an estimate, not a published figure.
  */
 export function customModel(billions: number): ModelSpec {
@@ -48,6 +54,7 @@ export function customModel(billions: number): ModelSpec {
     name: `Custom ${size}B`,
     totalParams: size * B,
     activeParams: size * B,
+    tableParams: mix(a.tableParams!, b.tableParams!),
     layers: mix(a.layers, b.layers),
     heads: mix(a.heads, b.heads),
     kvHeads: 8,

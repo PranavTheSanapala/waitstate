@@ -88,7 +88,10 @@ describe('speed', () => {
 describe('roofline', () => {
   it('matches intensity ~ 2 x batch / bytes per parameter with no cache', () => {
     expect(estimateDecode(make({ context: 0, users: 32 })).intensity).toBeCloseTo(32, 6)
-    expect(estimateDecode(make({ context: 0, users: 32, quant: 'fp4' })).intensity).toBeCloseTo(128, 6)
+    // Not 128: AWQ takes 4.16 bits per weight, and the output layer stays in 16.
+    const table = 128256 * 4096
+    const read = (8.03e9 - 2 * table) * (4.15625 / 8) + table * 2
+    expect(estimateDecode(make({ context: 0, users: 32, quant: 'fp4' })).intensity).toBeCloseTo((64 * 8.03e9) / read, 6)
   })
 
   it('crosses over at the ridge without a cache, and never does at 4K context', () => {
@@ -109,8 +112,8 @@ describe('roofline', () => {
           }
   })
 
-  it('Rubin can do about 1,300 calculations per 4-bit weight delivered', () => {
-    expect(calculationsPerWeight(findHardware('rubin')!, 'fp4')).toBeCloseTo(1302, 0)
+  it('Rubin can do about 1,460 calculations per 4-bit weight delivered, scales included', () => {
+    expect(calculationsPerWeight(findHardware('rubin')!, 'fp4')).toBeCloseTo((50e15 / 19.2e12) * (4.5 / 8), 6)
   })
 })
 
