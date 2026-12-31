@@ -17,7 +17,10 @@ const serverRows = (points: typeof MEASURED_SERVERS): Row[] => points.map((p) =>
 }))
 /** Shrunken models on servers: what set the cost of unpacking, and what checks it. */
 export const PACKED_FITTED = serverRows(MEASURED_SERVERS.filter((p) => p.fitted))
-export const PACKED_CHECKS = serverRows(MEASURED_SERVERS.filter((p) => !p.fitted && p.quant !== 'fp16'))
+export const PACKED_CHECKS = serverRows(MEASURED_SERVERS.filter((p) => !p.fitted && p.quant !== 'fp16' && !p.model.moe))
+/** Mixtures of experts, none of them tuned on. */
+export const MOE_ONE_USER = serverRows(MEASURED_SERVERS.filter((p) => p.model.moe && p.users === 1))
+export const MOE_SHARED = serverRows(MEASURED_SERVERS.filter((p) => p.model.moe && p.users > 1))
 
 const DESKTOP_POINTS = MEASURED_LLAMA_CPP.filter((p) => isDesktop(p.hardware) && !p.model.moe && !p.fitted)
 const missed = (p: (typeof DESKTOP_POINTS)[number]) => Math.abs(p.tokensPerSecond / predictedLlamaCpp(p) - 1)

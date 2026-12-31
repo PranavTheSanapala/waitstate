@@ -38,14 +38,15 @@ describe('the likely range', () => {
   })
 
   it.each(MEASURED_SERVERS)('holds $model.name $quant on $hardware.shortName with $users users', (p) => {
-    const r = speedRange(setup({ model: p.model, quant: p.quant, hardware: p.hardware, users: p.users, context: p.context }))!
+    const r = speedRange(setup({ model: p.model, quant: p.quant, hardware: p.hardware, users: p.users, context: p.context, format: p.format }))!
     expect(1000 / p.ms).toBeGreaterThanOrEqual(r.low * 0.9999)
     expect(1000 / p.ms).toBeLessThanOrEqual(r.high * 1.0001)
   })
 
   it('is narrow only where the checks are strong', () => {
     const best = width(setup())
-    expect(best).toBeLessThan(1.12)
+    // It was under 1.12 until the RTX PRO 6000, 6% faster than its data sheet allows.
+    expect(best).toBeLessThan(1.14)
     expect(width(setup({ units: 4 }))).toBeGreaterThan(best)
     expect(width(setup({ model: findModel('30b-a3b')! }))).toBeGreaterThan(best)
     expect(width(setup({ model: findModel('30b-a3b')!, hardware: findHardware('m4max')! }))).toBeGreaterThan(best)
@@ -56,7 +57,7 @@ describe('the likely range', () => {
     const home = speedRange(setup({ quant: 'fp8', hardware: findHardware('rtx4090')! }))!
     const dense = MEASURED_LLAMA_CPP.filter((p) => p.quant === 'fp8' && !p.model.moe)
     expect(home.results).toBe(dense.length)
-    const servers = MEASURED_SERVERS.filter((p) => p.quant === 'fp8').length + MEASURED_FULL_LOAD.filter((p) => p.quant === 'fp8').length
+    const servers = MEASURED_SERVERS.filter((p) => p.quant === 'fp8' && !p.model.moe).length + MEASURED_FULL_LOAD.filter((p) => p.quant === 'fp8').length
     expect(speedRange(setup({ quant: 'fp8' }))!.results).toBe(servers)
   })
 
@@ -67,6 +68,12 @@ describe('the likely range', () => {
     // One RTX 5090 ran it 57% faster than we say. No server did anything like that.
     expect(home.high / estimateDecode(setup({ model, quant: 'fp4', hardware: findHardware('rtx5090')! })).tokensPerSecondPerUser).toBeGreaterThan(1.5)
     expect(server.high / estimateDecode(setup({ model })).tokensPerSecondPerUser).toBeLessThan(1.3)
+  })
+
+  it('trusts a mixture of experts more for one user than for a group', () => {
+    const model = findModel('30b-a3b')!
+    expect(width(setup({ model }))).toBeLessThan(1.4)
+    expect(width(setup({ model, users: 16 }))).toBeGreaterThan(width(setup({ model })) * 1.2)
   })
 
   it('is widest, and says so, for a chip nobody has checked', () => {

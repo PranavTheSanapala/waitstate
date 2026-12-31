@@ -1,4 +1,4 @@
-import { COMPUTE_EFFICIENCY, estimateDecode, flopsPerToken } from './decode'
+import { COMPUTE_EFFICIENCY, estimateDecode, flopsPerToken, type FOUR_BIT_BYTES } from './decode'
 import { findHardware, type HardwareSpec, type Precision } from './hardware'
 import { findModel, type ModelSpec } from './models'
 
@@ -55,6 +55,24 @@ const QWEN38_27B: ModelSpec = { ...QWEN35_27B, id: 'qwen38-27b', name: 'Qwen3.8 
 const OLMOE: ModelSpec = {
   id: 'olmoe', name: 'OLMoE 1B-7B (MoE)', totalParams: 6.92e9, activeParams: 1.28e9,
   layers: 16, heads: 16, kvHeads: 16, headDim: 128, moe: { experts: 64, perToken: 8 },
+}
+
+/** gpt-oss from its config: experts of 3 x 2880 x 2880 weights in MXFP4, all the rest in 16 bits. */
+const gptOss = (name: string, layers: number, experts: number): ModelSpec => {
+  const tableParams = 201088 * 2880
+  const wideParams = layers * 2 * (4096 + 512) * 2880
+  const picked = (n: number) => 2 * tableParams + wideParams + layers * n * 3 * 2880 * 2880
+  return {
+    id: name, name: `${name} (MoE)`, totalParams: picked(experts), activeParams: picked(4), tableParams, wideParams,
+    layers, heads: 64, kvHeads: 8, headDim: 64, moe: { experts, perToken: 4 },
+  }
+}
+export const GPT_OSS_20B = gptOss('gpt-oss-20b', 24, 32)
+export const GPT_OSS_120B = gptOss('gpt-oss-120b', 36, 128)
+/** Like Qwen3.5 27B, most of its layers keep no cache. Active weights: all but 248 of 256 experts a layer. */
+const QWEN36_MOE: ModelSpec = {
+  id: 'qwen36-35b-a3b', name: 'Qwen3.6 35B-A3B (MoE)', totalParams: 35e9, activeParams: 35e9 - 40 * 248 * 3 * 2048 * 512,
+  tableParams: 248320 * 2048, layers: 40, heads: 16, kvHeads: 2, headDim: 256, moe: { experts: 256, perToken: 8 },
 }
 
 /**
@@ -116,12 +134,16 @@ export interface ServerPoint {
   ms: number
   source: string
   fitted: boolean
+  /** The 4-bit format of the file, when it is not the one the site assumes for this chip. */
+  format?: keyof typeof FOUR_BIT_BYTES
 }
 
 const server = (
-  source: string, model: ModelSpec, quant: Precision, gpu: string, context: number, times: Record<number, number>, fitted = false,
+  source: string, model: ModelSpec, quant: Precision, gpu: string, context: number, times: Record<number, number>,
+  extra: { fitted?: boolean; format?: ServerPoint['format'] } = {},
 ): ServerPoint[] =>
-  Object.entries(times).map(([users, ms]) => ({ model, quant, hardware: findHardware(gpu)!, users: Number(users), context, ms, source, fitted }))
+  Object.entries(times).map(([users, ms]) => (
+    { model, quant, hardware: findHardware(gpu)!, users: Number(users), context, ms, source, fitted: false, ...extra }))
 
 /**
  * vLLM on rented servers, late 2026, from two companies that rent out or compare GPUs. The
@@ -130,20 +152,35 @@ const server = (
  * Left out: Qwen3.8 27B in 8 bits, whose file keeps some layers in 16, and FastGPU's 64 and 256
  * users, where the time between tokens includes waiting for other people's prompts. AIMultiple
  * has Qwen3 32B in 4 bits on an H100 at 69.9 tok/s, but its 16-bit speed is 40% below everyone else's.
+ * Also left out: Qwen3.6 with several users, because Spheron sent every user the same prompt. They
+ * then pick the same experts, and 32 of them wait only 1.6 times as long as one (we say 2.9).
+ * Neither company says which edition of the RTX PRO 6000 it rents; the other one has 12% more bandwidth.
  */
 export const MEASURED_SERVERS: readonly ServerPoint[] = [
-  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'h100', 1250, { 1: 26.87 }, true),
-  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'h200', 1250, { 1: 20.79 }, true),
-  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'b200', 348, { 1: 15.2 }, true),
+  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'h100', 1250, { 1: 26.87 }, { fitted: true }),
+  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'h200', 1250, { 1: 20.79 }, { fitted: true }),
+  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'b200', 348, { 1: 15.2 }, { fitted: true }),
   ...server(SPHERON_SOURCE, findModel('8b')!, 'fp16', 'h100', 348, { 1: 6.3 }),
   ...server(SPHERON_SOURCE, QWEN38_27B, 'fp16', 'h100', 1250, { 1: 19.69 }),
   ...server(SPHERON_SOURCE, QWEN38_27B, 'fp16', 'h200', 348, { 1: 15 }),
   ...server(FASTGPU_SOURCE, QWEN3_8B, 'fp8', 'h100', 1280, { 1: 4.67, 16: 5.91 }),
   ...server(FASTGPU_SOURCE, findModel('32b')!, 'fp4', 'h100', 1280, { 1: 12.9, 16: 15.35 }),
+  ...server(SPHERON_SOURCE, findModel('8b')!, 'fp16', 'rtxpro6000', 348, { 1: 11.4 }),
+  ...server(SPHERON_SOURCE, QWEN38_27B, 'fp16', 'rtxpro6000', 1280, { 1: 37.68 }),
+  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'rtxpro6000', 1250, { 1: 51.69 }),
+  ...server(FASTGPU_SOURCE, QWEN3_8B, 'fp8', 'rtxpro6000', 1280, { 1: 7.23, 16: 9.5 }),
+  ...server(FASTGPU_SOURCE, findModel('32b')!, 'fp4', 'rtxpro6000', 1280, { 1: 14.84, 16: 19.58 }, { format: 'awq' }),
+  ...server(SPHERON_SOURCE, QWEN36_MOE, 'fp8', 'h100', 348, { 1: 3.7 }),
+  ...server(SPHERON_SOURCE, QWEN36_MOE, 'fp16', 'h200', 348, { 1: 3.9 }),
+  ...server(SPHERON_SOURCE, QWEN36_MOE, 'fp8', 'rtxpro6000', 348, { 1: 4.8 }),
+  ...server(FASTGPU_SOURCE, GPT_OSS_20B, 'fp4', 'h100', 1280, { 1: 3.34, 16: 5.92 }, { format: 'mxfp4' }),
+  ...server(FASTGPU_SOURCE, GPT_OSS_120B, 'fp4', 'h100', 1280, { 1: 4.79, 16: 11.37 }, { format: 'mxfp4' }),
+  ...server(FASTGPU_SOURCE, GPT_OSS_20B, 'fp4', 'rtxpro6000', 1280, { 1: 3.84, 16: 7.86 }, { format: 'mxfp4' }),
+  ...server(FASTGPU_SOURCE, GPT_OSS_120B, 'fp4', 'rtxpro6000', 1280, { 1: 5.3, 16: 15.43 }, { format: 'mxfp4' }),
 ]
 
-export const predictedServerMs = ({ model, quant, hardware, users, context }: ServerPoint): number =>
-  estimateDecode({ model, quant, hardware, units: 1, users, context }).stepSeconds * 1000
+export const predictedServerMs = ({ model, quant, hardware, users, context, format }: ServerPoint): number =>
+  estimateDecode({ model, quant, hardware, units: 1, users, context, format }).stepSeconds * 1000
 
 export interface FullLoadPoint {
   model: string

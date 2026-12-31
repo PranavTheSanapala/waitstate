@@ -11,17 +11,18 @@ export interface Check {
   quant: Precision
   desktop: boolean
   moe: boolean
+  users: number
   units: number
   /** Measured speed over estimated speed: below 1, the estimate was too fast. */
   ratio: number
 }
 
 export const CHECKS: readonly Check[] = [
-  ...MEASURED.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!findModel(p.model)!.moe, units: 1, ratio: predictedMs(p) / p.ms })),
-  ...MEASURED_BATCHES.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!p.model.moe, units: p.units, ratio: predictedBatchMs(p) / p.ms })),
-  ...MEASURED_FULL_LOAD.map((p) => ({ quant: p.quant, desktop: false, moe: !!findModel(p.model)!.moe, units: p.units, ratio: p.perGpu / predictedFullLoad(p) })),
-  ...MEASURED_SERVERS.map((p) => ({ quant: p.quant, desktop: false, moe: !!p.model.moe, units: 1, ratio: predictedServerMs(p) / p.ms })),
-  ...MEASURED_LLAMA_CPP.map((p) => ({ quant: p.quant, desktop: isDesktop(p.hardware), moe: !!p.model.moe, units: 1, ratio: p.tokensPerSecond / predictedLlamaCpp(p) })),
+  ...MEASURED.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!findModel(p.model)!.moe, users: 1, units: 1, ratio: predictedMs(p) / p.ms })),
+  ...MEASURED_BATCHES.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!p.model.moe, users: p.users, units: p.units, ratio: predictedBatchMs(p) / p.ms })),
+  ...MEASURED_FULL_LOAD.map((p) => ({ quant: p.quant, desktop: false, moe: !!findModel(p.model)!.moe, users: Infinity, units: p.units, ratio: p.perGpu / predictedFullLoad(p) })),
+  ...MEASURED_SERVERS.map((p) => ({ quant: p.quant, desktop: false, moe: !!p.model.moe, users: p.users, units: 1, ratio: predictedServerMs(p) / p.ms })),
+  ...MEASURED_LLAMA_CPP.map((p) => ({ quant: p.quant, desktop: isDesktop(p.hardware), moe: !!p.model.moe, users: 1, units: 1, ratio: p.tokensPerSecond / predictedLlamaCpp(p) })),
 ]
 
 /** Chips with no published result we could use, or in Groq's case only one. */
@@ -56,7 +57,8 @@ export function speedRange(w: Workload): SpeedRange | null {
   const alike = CHECKS.filter((c) => {
     if (unchecked) return true
     // Mixtures of experts miss in their own way, and llama.cpp at home not as servers do.
-    if (c.moe) return !!w.model.moe && c.desktop === desktop
+    // Which experts many users share is a guess that does not touch a single user.
+    if (c.moe) return !!w.model.moe && c.desktop === desktop && (w.users > 1 || c.users === 1)
     if (c.quant !== w.quant) return false
     if (c.desktop !== desktop) return false
     // In 16 bits, sharing is covered by the two measured costs below.

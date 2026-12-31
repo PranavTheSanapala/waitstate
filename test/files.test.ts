@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { GPT_OSS_120B, GPT_OSS_20B } from '../src/engine/calibration'
 import { estimateDecode } from '../src/engine/decode'
 import { PUBLISHED_FILES, predictedGigabytes } from '../src/engine/files'
 import { findHardware } from '../src/engine/hardware'
@@ -8,6 +9,11 @@ describe('weights on a server take the space of the files people download', () =
   it.each(PUBLISHED_FILES)('$model in $format is $gigabytes GB', (file) => {
     expect(Math.abs(predictedGigabytes(file) / file.gigabytes - 1)).toBeLessThan(0.01)
   })
+})
+
+it.each([[GPT_OSS_20B, 13.76], [GPT_OSS_120B, 65.2]])('$name keeps its attention in 16 bits, and is $1 GB', (model, gigabytes) => {
+  const e = estimateDecode({ model, quant: 'fp4', format: 'mxfp4', hardware: findHardware('h100')!, units: 1, users: 1, context: 0 })
+  expect(Math.abs(e.weightBytes / 1e9 / gigabytes - 1)).toBeLessThan(0.01)
 })
 
 it('reads the output layer but not the word table', () => {

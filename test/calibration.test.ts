@@ -47,13 +47,32 @@ describe('vLLM on rented servers', () => {
     expect(miss(ratio(p), 1)).toBeLessThan(0.08)
   })
 
-  it.each(MEASURED_SERVERS.filter((p) => !p.fitted && p.quant !== 'fp4'))(`${name}, left out of the fit`, (p) => {
+  const dense = MEASURED_SERVERS.filter((p) => !p.fitted && !p.model.moe)
+  const onPro = (p: (typeof MEASURED_SERVERS)[number]) => p.hardware.id === 'rtxpro6000'
+
+  it.each(dense.filter((p) => p.quant !== 'fp4' && !onPro(p)))(`${name}, left out of the fit`, (p) => {
     expect(miss(ratio(p), 1)).toBeLessThan(0.07)
+  })
+
+  // Two testers and three formats, all slow by about the same. The edition they rent may have faster memory.
+  it.each(dense.filter(onPro))(`${name}, 4 to 9%% too slow`, (p) => {
+    expect(ratio(p)).toBeGreaterThan(1.03)
+    expect(ratio(p)).toBeLessThan(1.09)
+  })
+
+  const experts = MEASURED_SERVERS.filter((p) => p.model.moe)
+  it.each(experts.filter((p) => p.users === 1))(`${name}, never fitted`, (p) => {
+    // 4 bits on an H100 are too fast here as well.
+    expect(miss(ratio(p), 1)).toBeLessThan(p.quant === 'fp4' && !onPro(p) ? 0.2 : 0.09)
+  })
+  it.each(experts.filter((p) => p.users > 1))(`${name}, roughly`, (p) => {
+    // Popular experts are shared more than we assume, so we are too slow.
+    expect(miss(ratio(p), 1)).toBeLessThan(0.48)
   })
 
   // Known to be too fast. One tester is not enough to correct it, but the range has to show it.
   it('writes 4 bits on an H100 up to 37% too fast', () => {
-    const speedups = MEASURED_SERVERS.filter((p) => p.quant === 'fp4').map((p) => 1 / ratio(p) - 1)
+    const speedups = dense.filter((p) => p.quant === 'fp4' && !onPro(p)).map((p) => 1 / ratio(p) - 1)
     expect(speedups).toHaveLength(2)
     for (const s of speedups) {
       expect(s).toBeGreaterThan(0.2)
