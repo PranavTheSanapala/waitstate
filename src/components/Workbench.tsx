@@ -79,7 +79,7 @@ function LikelyRange({ result: { estimate: e, range, hardware } }: { result: Rig
             : 'There are too few published results for this chip, so this covers our worst misses on others.'}
         </span>{' '}
         <a href="#method" className="underline underline-offset-4">How we check</a>
-        {hardware.memoryKind === 'gddr' && <>{' · '}<a href="#method/same-card" className="underline underline-offset-4">Why PCs differ</a></>}
+        {hardware.memoryKind === 'gddr' && !hardware.inServers && <>{' · '}<a href="#method/same-card" className="underline underline-offset-4">Why PCs differ</a></>}
       </p>
       <div className="relative h-4 bg-[#eceae6]" aria-hidden="true">
         <div className="slats bar absolute inset-y-0 text-wait" style={{ left: at(range.low), right: 0 }} />

@@ -94,7 +94,7 @@ export function HardwarePage() {
             {HARDWARE.map((h) => {
               const rank = ranked.indexOf(h)
               return (
-                <li key={h.id} className="absolute inset-x-0 grid h-(--row) grid-cols-[1fr_auto] content-center items-center gap-x-4 gap-y-1 border-b border-line transition-transform duration-700 ease-(--ease) sm:grid-cols-[8rem_minmax(0,1fr)_7.5rem]"
+                <li key={h.id} className="absolute inset-x-0 grid h-(--row) grid-cols-[1fr_auto] content-center items-center gap-x-4 gap-y-1 border-b border-line transition-transform duration-700 ease-(--ease) sm:grid-cols-[10rem_minmax(0,1fr)_7.5rem]"
                   style={{ transform: `translateY(calc(var(--row) * ${rank}))` }}>
                   <span><span className="mono mr-3 text-soft">{rank + 1}</span>{h.shortName}</span>
                   <div className="max-sm:order-last max-sm:col-span-2"><div className={`slats bar h-3 sm:h-4 ${rank === 0 ? 'text-work' : 'text-ink'}`} style={{ width: `${(Math.log(of(h) / floor) / Math.log(top / floor)) * 100}%` }} /></div>

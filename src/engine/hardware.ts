@@ -20,6 +20,8 @@ export interface HardwareSpec {
    */
   sharding: 'tensor' | 'pipeline'
   maxUnits: number
+  /** GDDR memory, but rented in servers and run with server software. */
+  inServers?: true
   note?: string
   sources: { label: string; url: string }[]
 }
@@ -87,6 +89,14 @@ export const HARDWARE: readonly HardwareSpec[] = [
     ],
   },
   {
+    id: 'rtxpro6000', name: 'NVIDIA RTX PRO 6000 Server Edition', shortName: 'RTX PRO 6000', memoryKind: 'gddr', memoryLabel: 'GDDR7',
+    memoryBytes: 96 * GB, bandwidth: 1.597 * TB,
+    flops: { fp16: 480 * TFLOPS, fp8: 960 * TFLOPS, fp4: 1920 * TFLOPS },
+    chipsPerUnit: 1, sharding: 'tensor', maxUnits: 8, inServers: true,
+    note: 'The Workstation Edition has 12% more bandwidth (1,792 GB/s). NVIDIA gives rounded compute figures that count skipped zeros. These are worked out from its 120 TFLOPS in FP32, in the ratio of the RTX 5090.',
+    sources: [{ label: 'NVIDIA RTX PRO 6000', url: 'https://www.nvidia.com/en-us/data-center/rtx-pro-6000-blackwell-server-edition/' }],
+  },
+  {
     id: 'rtx5090', name: 'GeForce RTX 5090', shortName: 'RTX 5090', memoryKind: 'gddr', memoryLabel: 'GDDR7',
     memoryBytes: 32 * GB, bandwidth: 1.792 * TB,
     flops: { fp16: 419 * TFLOPS, fp8: 838 * TFLOPS, fp4: 1676 * TFLOPS },
@@ -117,7 +127,7 @@ export const HARDWARE: readonly HardwareSpec[] = [
  * Chips people run at home, almost always with llama.cpp or something built on it.
  * Servers run vLLM or TensorRT-LLM, which spend less time between layers.
  */
-export const isDesktop = (hw: HardwareSpec): boolean => hw.memoryKind === 'gddr' || hw.memoryKind === 'unified'
+export const isDesktop = (hw: HardwareSpec): boolean => !hw.inServers && (hw.memoryKind === 'gddr' || hw.memoryKind === 'unified')
 
 export const findHardware = (id: string): HardwareSpec | undefined => HARDWARE.find((h) => h.id === id)
 

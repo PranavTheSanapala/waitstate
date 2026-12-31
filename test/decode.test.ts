@@ -85,6 +85,13 @@ describe('speed', () => {
   })
 })
 
+it('takes an RTX PRO 6000 for a server chip, though it has the memory of a GeForce', () => {
+  const pro = make({ hardware: findHardware('rtxpro6000')!, context: 32768 })
+  const r = estimateDecode(pro)
+  expect(r.overheadSeconds).toBeCloseTo(32 * DENSE_LAYER_SECONDS, 12)
+  expect(r.memorySeconds * r.effectiveBandwidth).toBeCloseTo(r.weightReadBytes + r.kvBytesPerUser, 0)
+})
+
 describe('roofline', () => {
   it('matches intensity ~ 2 x batch / bytes per parameter with no cache', () => {
     expect(estimateDecode(make({ context: 0, users: 32 })).intensity).toBeCloseTo(32, 6)

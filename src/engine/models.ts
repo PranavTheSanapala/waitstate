@@ -12,6 +12,8 @@ export interface ModelSpec {
    * Left out for models only used to check 16-bit or llama.cpp speeds, which don't need it.
    */
   tableParams?: number
+  /** Other weights that stay in 16 bits when the rest is shrunk: all of the attention, in gpt-oss. */
+  wideParams?: number
   layers: number
   heads: number
   kvHeads: number

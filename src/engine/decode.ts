@@ -8,7 +8,7 @@ import type { ModelSpec } from './models'
  */
 export const FOUR_BIT_BYTES = { nvfp4: 4.5 / 8, mxfp4: 4.25 / 8, awq: (4 + 20 / 128) / 8 }
 /** Servers keep the word table and the output layer in 16 bits when they shrink the rest. */
-const TABLE_BYTES = 2
+const WIDE_BYTES = 2
 /**
  * llama.cpp files carry scales beside the weights. Q8_0 takes 34 bytes for 32 weights.
  * Q4_K_M, the usual 4-bit download, takes 4.9 bits: 4.58 GiB for Llama 3 8B.
@@ -88,6 +88,8 @@ export interface Workload {
   splitLayerSeconds?: number
   /** Overrides the average stored size of a weight, for a file whose real size is known. */
   bytesPerParam?: number
+  /** Overrides which 4-bit format a server runs, for a result that names another one. */
+  format?: keyof typeof FOUR_BIT_BYTES
 }
 
 export interface DecodeEstimate {
@@ -149,28 +151,30 @@ export function paramsRead(m: ModelSpec, users: number): number {
  * counted as read. In 16 bits it is: the bandwidth figure was fitted that way, and leaving
  * it out there fits the measurements no better (3.5% off at worst instead of 3.1%).
  */
-export function weightTraffic({ model, hardware: hw, quant, bytesPerParam: known }: Workload, users: number): { stored: number; read: number } {
-  const size = known ?? bytesPerParam(hw, quant)
+export function weightTraffic({ model, hardware: hw, quant, bytesPerParam: known, format }: Workload, users: number): { stored: number; read: number } {
+  const size = known ?? (format && quant === 'fp4' ? FOUR_BIT_BYTES[format] : bytesPerParam(hw, quant))
   const params = paramsRead(model, users)
   if (known !== undefined || quant === 'fp16' || isDesktop(hw)) return { stored: model.totalParams * size, read: params * size }
   const table = model.tableParams ?? 0
+  const wide = model.wideParams ?? 0
   return {
-    stored: (model.totalParams - 2 * table) * size + 2 * table * TABLE_BYTES,
-    read: (params - 2 * table) * size + table * TABLE_BYTES,
+    stored: (model.totalParams - 2 * table - wide) * size + (2 * table + wide) * WIDE_BYTES,
+    read: (params - 2 * table - wide) * size + (table + wide) * WIDE_BYTES,
   }
 }
 
 /** Time to read a byte of the cache, against a byte of the weights. */
 const cacheCost = (hw: HardwareSpec, model: ModelSpec): number => {
+  if (!isDesktop(hw)) return 1
   if (hw.memoryKind === 'gddr') return model.moe ? GEFORCE_MOE_CACHE_COST : DESKTOP_CACHE_COST.gddr
-  return hw.memoryKind === 'unified' ? DESKTOP_CACHE_COST.unified : 1
+  return DESKTOP_CACHE_COST.unified
 }
 
 /** Fixed time one chip spends on each layer, whatever its size. The format only matters on a server. */
 export function layerSeconds(hw: HardwareSpec, model: ModelSpec, quant: Precision): number {
   // Measured on GPUs. A pipeline of compiled chips has no kernels to start.
   if (hw.sharding === 'pipeline') return 0
-  const dense = hw.memoryKind === 'gddr' || hw.memoryKind === 'unified' ? DESKTOP_LAYER_SECONDS[hw.memoryKind]
+  const dense = isDesktop(hw) ? DESKTOP_LAYER_SECONDS[hw.memoryKind as 'gddr' | 'unified']
     : quant === 'fp16' ? DENSE_LAYER_SECONDS : PACKED_LAYER_SECONDS
   return model.moe ? Math.max(dense, MOE_LAYER_SECONDS) : dense
 }
