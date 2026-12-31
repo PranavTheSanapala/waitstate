@@ -74,7 +74,8 @@ total        = users / step time
 
 - **The times add up.** The textbook roofline takes only the slower of reading and computing. Measured servers show
   hardly any overlap within a layer, and the roofline was up to 19% too fast at 64 users.
-- **A layer has a fixed cost:** 20 µs, or 60 µs with experts to route to, plus 70 µs when several chips share it.
+- **A layer has a fixed cost:** 20 µs in 16 bits, 50 µs on a server when 8 or 4-bit weights have to be unpacked, or 60 µs with
+  experts to route to. Several chips sharing it add 70 µs.
 - **Desktop chips are assumed to run llama.cpp.** That costs 25 µs a layer on a GeForce and 90 µs on a Mac, and reading the
   cache takes 1.2 times as long as its size suggests on a GeForce (1.4 with experts) and 1.7 times on a Mac. Its files are bigger than their names: 8.5 bits per weight for Q8_0 and about 4.9 for Q4_K_M.
 - **A 4-bit weight on a server takes more than 4 bits.** Its scales make it 4.5 in NVFP4 (B200, Rubin), 4.25 in MXFP4 (MI355X)
@@ -101,8 +102,12 @@ hold the model to every row below:
 | Qwen3 8B, 1 to 64 users, H100 | no | 5% |
 | OLMoE 1B-7B (mixture of experts), 1 to 64 users, H100 | no | 30% |
 | Qwen3 32B on four H100s, 64 users, one run | yes | 25% |
-| Llama 3.3 70B at full load, B200, 2 × H100, 2 × H200 ([NVIDIA](https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/developer-guide/perf-overview.md)) | no | 25% |
+| Llama 3.3 70B at full load, B200, 2 × H100, 2 × H200 ([NVIDIA](https://github.com/NVIDIA/TensorRT-LLM/blob/main/docs/source/developer-guide/perf-overview.md)) | no | 30% on the H100s, too slow; 5% on the others |
 | Qwen3 30B-A3B at full load, B200 | no | 35% |
+| Llama 3.3 70B in 8 bits on an H100, H200 and B200, one user, vLLM ([Spheron](https://github.com/spheronai/gpu-benchmarks)) | yes | 8% |
+| Llama 3.1 8B on an H100 and Qwen3.8 27B on an H100 and H200, 16 bits, one user (same source) | no | 7% |
+| Qwen3 8B in 8 bits on an H100, 1 and 16 users, vLLM ([FastGPU](https://github.com/founden-bot/fastgpu-cloud-gpu-prices/blob/main/benchmarks/2026-12-26-llm-serving-gpu-benchmarks.csv)) | no | 3% |
+| Qwen3 32B in 4 bits (AWQ) on an H100, 1 and 16 users (same source) | no | 37%, too fast |
 | A 31B model on Groq, one user | no | 25% |
 | Llama 2 7B in 16, 8 and 4 bits on an M4 Max, one user, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/discussions/4167)) | yes | 3% |
 | Qwen3 8B, 14B and 32B in 4 bits on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp of late 2025 ([4090](https://www.hardware-corner.net/rtx-4090-llm-benchmarks/), [5090](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | yes | 5% on the 4090; 17% on the 5090, too fast |
@@ -117,7 +122,7 @@ hold the model to every row below:
 | Qwen3 30B-A3B (mixture of experts) in 4 bits on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp | no | 11% on the 4090; 30% on the 5090, too fast |
 | Qwen3.5 27B in 4 bits on an RTX 5090 under Ubuntu 26.04, empty chat, llama.cpp of September 2026 ([source](https://github.com/ggml-org/llama.cpp/issues/28196)) | no | 1% |
 | Qwen3 30B-A3B on the same card, empty chat | no | 36%, too slow |
-| Llama 2 7B in 4 bits on an H100 under llama.cpp, where we assume server software | no | about 80% too fast |
+| Llama 2 7B in 4 bits on an H100 under llama.cpp, where we assume server software | no | 22% too fast |
 
 Testers of the same GeForce card disagree by about 20%. On an RTX 5090 with an empty chat, two of them get
 229 and 278 tok/s from Llama 3 8B, and the slower one had the smaller file. The constants sit between them, so a well-tuned PC may
