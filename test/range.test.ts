@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MEASURED_BATCHES, MEASURED_LLAMA_CPP } from '../src/engine/calibration'
+import { MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP, MEASURED_SERVERS } from '../src/engine/calibration'
 import { estimateDecode, type Workload } from '../src/engine/decode'
 import { findHardware, HARDWARE } from '../src/engine/hardware'
 import { findModel, MODELS } from '../src/engine/models'
@@ -37,6 +37,12 @@ describe('the likely range', () => {
     expect(1000 / p.ms).toBeLessThanOrEqual(r.high * 1.0001)
   })
 
+  it.each(MEASURED_SERVERS)('holds $model.name $quant on $hardware.shortName with $users users', (p) => {
+    const r = speedRange(setup({ model: p.model, quant: p.quant, hardware: p.hardware, users: p.users, context: p.context }))!
+    expect(1000 / p.ms).toBeGreaterThanOrEqual(r.low * 0.9999)
+    expect(1000 / p.ms).toBeLessThanOrEqual(r.high * 1.0001)
+  })
+
   it('is narrow only where the checks are strong', () => {
     const best = width(setup())
     expect(best).toBeLessThan(1.12)
@@ -46,11 +52,12 @@ describe('the likely range', () => {
     expect(width(setup({ quant: 'fp4', hardware: findHardware('rtx4090')! }))).toBeGreaterThan(best)
   })
 
-  it('judges a home chip in 8 bits by home chips only, and a server by both', () => {
+  it('judges a home chip in 8 bits by home chips only, and a server by servers only', () => {
     const home = speedRange(setup({ quant: 'fp8', hardware: findHardware('rtx4090')! }))!
     const dense = MEASURED_LLAMA_CPP.filter((p) => p.quant === 'fp8' && !p.model.moe)
     expect(home.results).toBe(dense.length)
-    expect(speedRange(setup({ quant: 'fp8' }))!.results).toBeGreaterThan(dense.length)
+    const servers = MEASURED_SERVERS.filter((p) => p.quant === 'fp8').length + MEASURED_FULL_LOAD.filter((p) => p.quant === 'fp8').length
+    expect(speedRange(setup({ quant: 'fp8' }))!.results).toBe(servers)
   })
 
   it('judges a mixture of experts on a server without the results from home', () => {

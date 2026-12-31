@@ -47,7 +47,7 @@ export const gain = ({ slow, fast }: Pick<OneChange, 'slow' | 'fast'>): number =
  * It blames the whole miss on that one figure, so compare it only between results.
  */
 export const impliedLayerSeconds = (p: LlamaCppPoint): number =>
-  layerSeconds(p.hardware, p.model) + (1 / p.tokensPerSecond - 1 / predictedLlamaCpp(p)) / p.model.layers
+  layerSeconds(p.hardware, p.model, p.quant) + (1 / p.tokensPerSecond - 1 / predictedLlamaCpp(p)) / p.model.layers
 
 /** Longest chat counted as short. In longer ones the cost of the cache blurs the picture. */
 const SHORT_CHAT = 4096

@@ -20,6 +20,9 @@ export const RTX5090_SOURCE = 'https://www.hardware-corner.net/en/rtx-5090-llm-b
 export const RTX4090_2025_SOURCE = 'https://www.hardware-corner.net/rtx-4090-llm-benchmarks/'
 export const GEFORCE_2026_SOURCE = 'https://computingforgeeks.com/rtx-3090-vs-5090-for-local-ai/'
 export const RTX5090_OS_SOURCE = 'https://github.com/ggml-org/llama.cpp/issues/28196'
+export const SPHERON_SOURCE = 'https://github.com/spheronai/gpu-benchmarks/blob/main/data/catalog.csv'
+export const FASTGPU_SOURCE =
+  'https://github.com/founden-bot/fastgpu-cloud-gpu-prices/blob/main/benchmarks/2026-12-26-llm-serving-gpu-benchmarks.csv'
 
 const H100_NVL: HardwareSpec = { ...findHardware('h100')!, id: 'h100-nvl', memoryBytes: 94e9, bandwidth: 3.9e12 }
 
@@ -35,7 +38,7 @@ const RTX_3090: HardwareSpec = {
 
 /** Tested by others, but not offered on the site. */
 const QWEN3_8B: ModelSpec = {
-  id: 'qwen3-8b', name: 'Qwen3 8B', totalParams: 8.19e9, activeParams: 8.19e9, layers: 36, heads: 32, kvHeads: 8, headDim: 128,
+  id: 'qwen3-8b', name: 'Qwen3 8B', totalParams: 8.19e9, activeParams: 8.19e9, tableParams: 151936 * 4096, layers: 36, heads: 32, kvHeads: 8, headDim: 128,
 }
 const LLAMA2_7B: ModelSpec = {
   id: 'llama2-7b', name: 'Llama 2 7B', totalParams: 6.74e9, activeParams: 6.74e9, layers: 32, heads: 32, kvHeads: 32, headDim: 128,
@@ -47,6 +50,8 @@ const QWEN25_7B: ModelSpec = {
 const QWEN35_27B: ModelSpec = {
   id: 'qwen35-27b', name: 'Qwen3.5 27B', totalParams: 26.9e9, activeParams: 26.9e9, layers: 64, heads: 24, kvHeads: 4, headDim: 256,
 }
+/** Its config gives the same shape as Qwen3.5 27B. */
+const QWEN38_27B: ModelSpec = { ...QWEN35_27B, id: 'qwen38-27b', name: 'Qwen3.8 27B' }
 const OLMOE: ModelSpec = {
   id: 'olmoe', name: 'OLMoE 1B-7B (MoE)', totalParams: 6.92e9, activeParams: 1.28e9,
   layers: 16, heads: 16, kvHeads: 16, headDim: 128, moe: { experts: 64, perToken: 8 },
@@ -99,6 +104,46 @@ export const MEASURED_BATCHES: readonly BatchPoint[] = [
 
 export const predictedBatchMs = ({ model, users, units }: BatchPoint): number =>
   estimateDecode({ model, quant: 'fp16', hardware: findHardware('h100')!, units, users, context: BATCH_CONTEXT }).stepSeconds * 1000
+
+export interface ServerPoint {
+  model: ModelSpec
+  quant: Precision
+  hardware: HardwareSpec
+  users: number
+  /** Average length of the chat while it was being written. */
+  context: number
+  /** Median milliseconds between two tokens of one user. */
+  ms: number
+  source: string
+  fitted: boolean
+}
+
+const server = (
+  source: string, model: ModelSpec, quant: Precision, gpu: string, context: number, times: Record<number, number>, fitted = false,
+): ServerPoint[] =>
+  Object.entries(times).map(([users, ms]) => ({ model, quant, hardware: findHardware(gpu)!, users: Number(users), context, ms, source, fitted }))
+
+/**
+ * vLLM on rented servers, late 2026, from two companies that rent out or compare GPUs. The
+ * 70B rows set PACKED_LAYER_SECONDS. The rest are checks.
+ *
+ * Left out: Qwen3.8 27B in 8 bits, whose file keeps some layers in 16, and FastGPU's 64 and 256
+ * users, where the time between tokens includes waiting for other people's prompts. AIMultiple
+ * has Qwen3 32B in 4 bits on an H100 at 69.9 tok/s, but its 16-bit speed is 40% below everyone else's.
+ */
+export const MEASURED_SERVERS: readonly ServerPoint[] = [
+  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'h100', 1250, { 1: 26.87 }, true),
+  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'h200', 1250, { 1: 20.79 }, true),
+  ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'b200', 348, { 1: 15.2 }, true),
+  ...server(SPHERON_SOURCE, findModel('8b')!, 'fp16', 'h100', 348, { 1: 6.3 }),
+  ...server(SPHERON_SOURCE, QWEN38_27B, 'fp16', 'h100', 1250, { 1: 19.69 }),
+  ...server(SPHERON_SOURCE, QWEN38_27B, 'fp16', 'h200', 348, { 1: 15 }),
+  ...server(FASTGPU_SOURCE, QWEN3_8B, 'fp8', 'h100', 1280, { 1: 4.67, 16: 5.91 }),
+  ...server(FASTGPU_SOURCE, findModel('32b')!, 'fp4', 'h100', 1280, { 1: 12.9, 16: 15.35 }),
+]
+
+export const predictedServerMs = ({ model, quant, hardware, users, context }: ServerPoint): number =>
+  estimateDecode({ model, quant, hardware, units: 1, users, context }).stepSeconds * 1000
 
 export interface FullLoadPoint {
   model: string

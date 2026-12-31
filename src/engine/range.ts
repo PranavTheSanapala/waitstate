@@ -1,6 +1,6 @@
 import {
-  MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP,
-  predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs,
+  MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP, MEASURED_SERVERS,
+  predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs, predictedServerMs,
 } from './calibration'
 import { estimateDecode, SPLIT_LAYER_MEASURED, type Workload } from './decode'
 import { isDesktop, type Precision } from './hardware'
@@ -20,6 +20,7 @@ export const CHECKS: readonly Check[] = [
   ...MEASURED.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!findModel(p.model)!.moe, units: 1, ratio: predictedMs(p) / p.ms })),
   ...MEASURED_BATCHES.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!p.model.moe, units: p.units, ratio: predictedBatchMs(p) / p.ms })),
   ...MEASURED_FULL_LOAD.map((p) => ({ quant: p.quant, desktop: false, moe: !!findModel(p.model)!.moe, units: p.units, ratio: p.perGpu / predictedFullLoad(p) })),
+  ...MEASURED_SERVERS.map((p) => ({ quant: p.quant, desktop: false, moe: !!p.model.moe, units: 1, ratio: predictedServerMs(p) / p.ms })),
   ...MEASURED_LLAMA_CPP.map((p) => ({ quant: p.quant, desktop: isDesktop(p.hardware), moe: !!p.model.moe, units: 1, ratio: p.tokensPerSecond / predictedLlamaCpp(p) })),
 ]
 
@@ -57,8 +58,7 @@ export function speedRange(w: Workload): SpeedRange | null {
     // Mixtures of experts miss in their own way, and llama.cpp at home not as servers do.
     if (c.moe) return !!w.model.moe && c.desktop === desktop
     if (c.quant !== w.quant) return false
-    // Servers have only two results in 8 bits, so there the desktop ones count as well.
-    if (c.desktop !== desktop && (desktop || c.quant !== 'fp8')) return false
+    if (c.desktop !== desktop) return false
     // In 16 bits, sharing is covered by the two measured costs below.
     return c.quant !== 'fp16' || c.units === 1
   })

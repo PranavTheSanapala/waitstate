@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  GEFORCE_LONG_SOURCE, LLAMA_CUDA_SOURCE, MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP, RTX5090_OS_SOURCE,
-  predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs,
+  GEFORCE_LONG_SOURCE, LLAMA_CUDA_SOURCE, MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP, MEASURED_SERVERS, RTX5090_OS_SOURCE,
+  predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs, predictedServerMs,
 } from '../src/engine/calibration'
 import { estimateDecode } from '../src/engine/decode'
 import { findHardware, isDesktop } from '../src/engine/hardware'
@@ -36,6 +36,29 @@ it('four H100s sharing a model lose time swapping results', () => {
 describe('full load on NVIDIA servers, left out of the fit', () => {
   it.each(MEASURED_FULL_LOAD)('$model $quant on $units x $gpu', (p) => {
     expect(miss(predictedFullLoad(p), p.perGpu)).toBeLessThan(0.35)
+  })
+})
+
+describe('vLLM on rented servers', () => {
+  const name = '$model.name $quant on $hardware.shortName with $users users'
+  const ratio = (p: (typeof MEASURED_SERVERS)[number]) => predictedServerMs(p) / p.ms
+
+  it.each(MEASURED_SERVERS.filter((p) => p.fitted))(`${name}, fitted`, (p) => {
+    expect(miss(ratio(p), 1)).toBeLessThan(0.08)
+  })
+
+  it.each(MEASURED_SERVERS.filter((p) => !p.fitted && p.quant !== 'fp4'))(`${name}, left out of the fit`, (p) => {
+    expect(miss(ratio(p), 1)).toBeLessThan(0.07)
+  })
+
+  // Known to be too fast. One tester is not enough to correct it, but the range has to show it.
+  it('writes 4 bits on an H100 up to 37% too fast', () => {
+    const speedups = MEASURED_SERVERS.filter((p) => p.quant === 'fp4').map((p) => 1 / ratio(p) - 1)
+    expect(speedups).toHaveLength(2)
+    for (const s of speedups) {
+      expect(s).toBeGreaterThan(0.2)
+      expect(s).toBeLessThan(0.37)
+    }
   })
 })
 
@@ -87,10 +110,10 @@ describe('one user with llama.cpp', () => {
   })
 
   // The site assumes server software on an H100. Recorded so that nobody expects this from llama.cpp.
-  it('is far slower on an H100 than the server software we assume there', () => {
+  it('is slower on an H100 than the server software we assume there', () => {
     const p = MEASURED_LLAMA_CPP.find((q) => q.hardware.id === 'h100')!
-    expect(ratio(p)).toBeGreaterThan(1.5)
-    expect(ratio(p)).toBeLessThan(2)
+    expect(ratio(p)).toBeGreaterThan(1.15)
+    expect(ratio(p)).toBeLessThan(1.3)
   })
 })
 

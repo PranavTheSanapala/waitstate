@@ -33,7 +33,7 @@ export const KV_BYTES = 2
 export const USABLE_MEMORY = 0.92
 
 /**
- * Four figures fitted to published vLLM measurements, listed in calibration.ts
+ * Five figures fitted to published vLLM measurements, listed in calibration.ts
  * with the ones held back to check them.
  *
  * A step is the time to read memory, plus the time to compute, plus a fixed cost
@@ -46,6 +46,13 @@ export const COMPUTE_EFFICIENCY = 0.8
 /** Starting kernels and moving on to the next layer. Routing to experts costs more. */
 export const DENSE_LAYER_SECONDS = 20e-6
 export const MOE_LAYER_SECONDS = 60e-6
+/**
+ * Weights stored in 8 or 4 bits have to be unpacked, and on a server a layer then costs this
+ * much instead. Fitted to a 70B model in 8 bits on an H100, H200 and B200, which alone would
+ * give 34, 49 and 64 µs. Both formats share it, though 4 bits on an H100 seem to cost about twice
+ * as much: only one tester shows that.
+ */
+export const PACKED_LAYER_SECONDS = 50e-6
 /**
  * llama.cpp spends longer on each layer, and reads the cache less efficiently than
  * the weights. The GeForce figures are fitted to dense 4-bit models from two testers and
@@ -159,11 +166,12 @@ const cacheCost = (hw: HardwareSpec, model: ModelSpec): number => {
   return hw.memoryKind === 'unified' ? DESKTOP_CACHE_COST.unified : 1
 }
 
-/** Fixed time one chip spends on each layer, whatever its size. */
-export function layerSeconds(hw: HardwareSpec, model: ModelSpec): number {
+/** Fixed time one chip spends on each layer, whatever its size. The format only matters on a server. */
+export function layerSeconds(hw: HardwareSpec, model: ModelSpec, quant: Precision): number {
   // Measured on GPUs. A pipeline of compiled chips has no kernels to start.
   if (hw.sharding === 'pipeline') return 0
-  const dense = hw.memoryKind === 'gddr' || hw.memoryKind === 'unified' ? DESKTOP_LAYER_SECONDS[hw.memoryKind] : DENSE_LAYER_SECONDS
+  const dense = hw.memoryKind === 'gddr' || hw.memoryKind === 'unified' ? DESKTOP_LAYER_SECONDS[hw.memoryKind]
+    : quant === 'fp16' ? DENSE_LAYER_SECONDS : PACKED_LAYER_SECONDS
   return model.moe ? Math.max(dense, MOE_LAYER_SECONDS) : dense
 }
 
@@ -201,7 +209,7 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const memorySeconds = (weightsRead + cacheRead * cacheCost(hw, model)) / (hw.bandwidth * lanes * efficiency)
   const computeSeconds = (group * flops) / (chipFlops * lanes * COMPUTE_EFFICIENCY)
   const splitSeconds = !pipeline && chips > 1 ? w.splitLayerSeconds ?? SPLIT_LAYER_SECONDS : 0
-  const overheadSeconds = model.layers * (layerSeconds(hw, model) + splitSeconds)
+  const overheadSeconds = model.layers * (layerSeconds(hw, model, w.quant) + splitSeconds)
   const stepSeconds = memorySeconds + computeSeconds + overheadSeconds
 
   const achievedFlops = (users * flops) / stepSeconds
