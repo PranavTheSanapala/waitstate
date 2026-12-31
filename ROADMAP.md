@@ -16,8 +16,11 @@ they recognise. Take the first open item.
 - [x] An RTX 5090 with a known system and driver, tested on Windows and Linux in one PC. Windows cost about 5%. An open chat app cost 28 to 38%, which had been mistaken for Windows. Testers are now three slow and three fast, and the estimate is 1% off the new one, so it stays
 - [x] Real size of 4-bit weights on servers. Counting the scales, and the two tables kept in 16 bits, puts nine published files within 1%. An 8B model in 4 bits is 6.0 GB, not 4.0, and about 10% slower than we said. A 70B in 8 bits no longer fits one H100 with a 4K chat
 - [x] One-user results for shrunken models on servers. Unpacking 8 or 4-bit weights costs about 50 µs a layer, not 20. Tuned on a 70B, it puts an 8B in 8 bits on an H100 within 3%, from 31% too fast. 4 bits on an H100 went from 72% too fast to 37%
-- [ ] 4 bits on an H100 are still up to 37% too fast, on one tester's word (FastGPU, Qwen3 32B AWQ). Find a second with a believable 16-bit speed beside it. If it agrees, find out whether the extra cost goes with layers or with weights: another model size would tell
-- [ ] The same two sources time mixtures of experts on servers (gpt-oss, Qwen3.6 35B-A3B) for one user and more. Check ours against them
+- [x] Mixtures of experts on servers, from the same two sources: gpt-oss 20B and 120B, and Qwen3.6 35B-A3B. One user is within 9%, or 19% too fast in 4 bits on an H100. 16 users are up to 48% too slow, so the range for one user is now narrower than for a group
+- [x] RTX PRO 6000 added, with checks from two testers in 16, 8 and 4 bits: all 4 to 9% too slow
+- [ ] 4 bits on an H100 are up to 37% too fast for a dense 32B and 23% for gpt-oss, all from one tester (FastGPU). Its RTX PRO 6000 ran the same files with no gap, so it is the H100 and not the format. Per layer the excess is about 54 µs for the 32B and 25 µs for both gpt-oss sizes, so it is not a fixed cost per layer. A second H100 tester is still needed before correcting it
+- [ ] Several users on a mixture of experts share more experts than random picks would (gpt-oss 120B, 16 users, RTX PRO 6000: 48% too slow; the same on an H100: 7%). Find published figures on how uneven the picks are, and use them in `paramsRead`
+- [ ] Which edition of the RTX PRO 6000 clouds rent. If it is the Workstation Edition, the 4 to 9% is explained
 - [ ] Mixtures of experts on a GeForce. From an empty chat we are 36% too slow on a 5090, in long chats on another one up to 30% too fast. We use the fixed cost per layer of vLLM on an H100 (60 µs); the new result suggests about half. Needs a second tester with short chats before changing it
 - [ ] Find a usable MI355X result. AMD publishes only charts and ratios to a B200; InferenceX gives speeds per GPU without saying how many share the model
 - [ ] Two desktop cards under llama.cpp take turns, so the second adds no speed (4090: 54 tok/s on one, 53 on two). We assume they work together, as in vLLM. llama.cpp can now do that too: two 3090s run Llama 3.3 70B at 19.5 tok/s in turns and [31.9 with `-sm tensor`](https://computingforgeeks.com/rtx-3090-vs-5090-for-local-ai/). Let the user choose
@@ -26,7 +29,7 @@ they recognise. Take the first open item.
 ## Usefulness
 - [ ] Time to first token: reading the prompt is compute-bound and left out today, but it is half of what people feel. Both sources in `MEASURED_SERVERS` publish it, so it can be checked
 - [ ] Cost per million tokens from an hourly price the user can edit. No built-in price without a source and a date
-- [ ] More models people ask about: current Qwen, Llama, DeepSeek, Gemma and gpt-oss sizes, with parameters taken from their published configs
+- [ ] More models people ask about, gpt-oss first (its shape is already in calibration.ts, but it only comes in 4 bits, so the format choice has to follow the model): current Qwen, Llama, DeepSeek, Gemma and gpt-oss sizes, with parameters taken from their published configs
 - [ ] "What do I need?": start from a model, users and a target speed, and list the setups that reach it
 - [ ] Speculative decoding as an option, checked against published acceptance rates
 

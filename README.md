@@ -55,7 +55,7 @@ Every setup lives in the address, so a result can be shared:
 |---|---|
 | `model` | `8b` `14b` `30b-a3b` `32b` `70b` `405b`, or any size such as `13b` |
 | `quant` | `fp16` `fp8` `int4` |
-| `gpu`, `vs` | `h100` `h200` `b200` `rubin` `mi355x` `groq-rack` `rtx5090` `rtx4090` `m4max`, with `2x-` in front for two |
+| `gpu`, `vs` | `h100` `h200` `b200` `rubin` `mi355x` `groq-rack` `rtxpro6000` `rtx5090` `rtx4090` `m4max`, with `2x-` in front for two |
 | `batch` | users at once, 1 to 1024 |
 | `ctx` | tokens of history per user; `0` leaves the KV cache out |
 | `eff` | share of rated bandwidth reached, 0.1 to 1 |
@@ -78,7 +78,7 @@ total        = users / step time
   experts to route to. Several chips sharing it add 70 µs.
 - **Desktop chips are assumed to run llama.cpp.** That costs 25 µs a layer on a GeForce and 90 µs on a Mac, and reading the
   cache takes 1.2 times as long as its size suggests on a GeForce (1.4 with experts) and 1.7 times on a Mac. Its files are bigger than their names: 8.5 bits per weight for Q8_0 and about 4.9 for Q4_K_M.
-- **A 4-bit weight on a server takes more than 4 bits.** Its scales make it 4.5 in NVFP4 (B200, Rubin), 4.25 in MXFP4 (MI355X)
+- **A 4-bit weight on a server takes more than 4 bits.** Its scales make it 4.5 in NVFP4 (B200, Rubin, RTX PRO 6000), 4.25 in MXFP4 (MI355X)
   and 4.16 in AWQ (chips without 4-bit units). In 4 and 8 bits, the word table and the output layer stay in 16. That puts
   nine published files within 1% ([`src/engine/files.ts`](src/engine/files.ts)), with nothing tuned.
 - **The KV cache matters.** The usual shortcut, `2 × batch / bytes per parameter`, says enough users always make a
@@ -108,6 +108,10 @@ hold the model to every row below:
 | Llama 3.1 8B on an H100 and Qwen3.8 27B on an H100 and H200, 16 bits, one user (same source) | no | 7% |
 | Qwen3 8B in 8 bits on an H100, 1 and 16 users, vLLM ([FastGPU](https://github.com/founden-bot/fastgpu-cloud-gpu-prices/blob/main/benchmarks/2026-12-26-llm-serving-gpu-benchmarks.csv)) | no | 3% |
 | Qwen3 32B in 4 bits (AWQ) on an H100, 1 and 16 users (same source) | no | 37%, too fast |
+| Llama 3.1 8B, Qwen3.8 27B and Llama 3.3 70B on an RTX PRO 6000, one user (Spheron); Qwen3 8B in 8 bits and 32B in 4, 1 and 16 users (FastGPU) | no | 9%, all too slow |
+| Qwen3.6 35B-A3B (mixture of experts) on an H100, H200 and RTX PRO 6000, one user (Spheron) | no | 8% |
+| gpt-oss 20B and 120B (mixtures of experts) on an RTX PRO 6000 and H100, one user (FastGPU) | no | 9% on the first; 19% on the H100, too fast |
+| The same with 16 users | no | 8% on the H100; 48% on the RTX PRO 6000, too slow |
 | A 31B model on Groq, one user | no | 25% |
 | Llama 2 7B in 16, 8 and 4 bits on an M4 Max, one user, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/discussions/4167)) | yes | 3% |
 | Qwen3 8B, 14B and 32B in 4 bits on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp of late 2025 ([4090](https://www.hardware-corner.net/rtx-4090-llm-benchmarks/), [5090](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | yes | 5% on the 4090; 17% on the 5090, too fast |
@@ -134,6 +138,13 @@ memory, and small models suffer most. Its cause is not known. Power limits are r
 The processor is unlikely to be all of it: one slow tester's RTX 4090, on the same model of processor, is as fast as estimated. Tests that changed one
 thing found 61% from closing a chat app that was drawing on the same card (38% when it was idle), 15% from Windows (WSL) to Linux, 5% from a newer llama.cpp and 4% from flash attention.
 On one PC with nothing else on the card, Ubuntu was 5% faster than Windows, with a different program on each side.
+
+4 bits on an H100 are too fast by the same tester's word for a dense model and for both gpt-oss sizes. Its RTX PRO 6000 ran the same
+files without that gap. The PRO 6000 has 4-bit units and the H100 has not, which may be the reason, but no second tester has shown it.
+
+Neither company says which RTX PRO 6000 it rents. The site lists the Server Edition (1,597 GB/s); the Workstation Edition has 12% more.
+
+With several users on a mixture of experts the estimate is on the slow side, probably because it takes every user's experts to be picked at random.
 
 The cost of sharing a model between chips is the weakest figure: two engines on the same four GPUs differed by 3×.
 No usable result was found for the MI355X or Rubin. Prompt processing and speculative decoding are left out.

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
 import { BATCH_SOURCE, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
-import { DESKTOP, FITTED, HELD_OUT, Measured, missOf, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
+import { DESKTOP, FITTED, HELD_OUT, Measured, missOf, MOE_ONE_USER, MOE_SHARED, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
 import { OneChanges } from '../components/OneChanges'
 import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, DENSE_LAYER_SECONDS, PACKED_LAYER_SECONDS, USABLE_MEMORY } from '../engine/decode'
@@ -80,9 +80,24 @@ const CHAPTERS: Chapter[] = [
     body: <>
       <p>Weights in 8 or 4 bits have to be unpacked before they are used. On a server that raises the fixed cost of a layer from {micro(DENSE_LAYER_SECONDS)} to about {micro(PACKED_LAYER_SECONDS)} millionths of a second. Until December 2026 we left this out, and our 8-bit speeds for an 8B model on an H100 were 31% too fast.</p>
       <p>The figure comes from a 70B model in 8 bits on three chips, <Out href={SPHERON_SOURCE}>measured by Spheron</Out>. It then matches an 8B model that <Out href={FASTGPU_SOURCE}>FastGPU</Out> timed on an H100 within 3%.</p>
-      <p>In 4 bits we are still too fast. FastGPU’s Qwen3 32B wrote 78 tokens per second for one user on an H100, where we say 106. Only one tester shows this so far, so the range covers it and the estimate stays as it is.</p>
+      <p>On an RTX PRO 6000 the same figure holds in 8 and 4 bits, for both companies: every estimate is 4 to 9% too slow. They may have used the edition with 12% more memory speed, and don’t say.</p>
+      <p>In 4 bits on an H100 we are still too fast. FastGPU’s Qwen3 32B wrote 78 tokens per second for one user, where we say 106. The same file on the same company’s RTX PRO 6000 shows no such gap. That chip can calculate in 4 bits and the H100 can’t, which may be why. Only one tester shows it so far, so the range covers it and the estimate stays as it is.</p>
     </>,
     note: 'Both companies rent out or compare GPUs. The 70B tested was Llama 3.3, which has the same shape as 3.1. The servers ran vLLM in November and December 2026. With 16 users, part of the time goes to reading other people’s prompts.',
+  },
+  {
+    id: 'experts', title: 'Mixtures of experts on servers', figure: (
+      <div className="grid gap-10">
+        <div><h3 className="mb-4">One user</h3><Measured rows={MOE_ONE_USER} /></div>
+        <div><h3 className="mb-4">16 users</h3><Measured rows={MOE_SHARED} /></div>
+      </div>
+    ),
+    body: <>
+      <p>These models hold many specialists and use a few of them for each word. None of the results here were used for tuning.</p>
+      <p>For one user, the estimates are within {missOf(MOE_ONE_USER)}, and within 9% without the two 4-bit results on an H100. We are too fast there, as we are for the dense model above.</p>
+      <p>With 16 users our time per token is up to {missOf(MOE_SHARED)} too long. We assume that everyone’s specialists are picked at random. If some are more popular, as we suspect, there is less to read. The simulator’s range is wider for a group than for one user because of this.</p>
+    </>,
+    note: 'Qwen3.6 was timed by Spheron and gpt-oss by FastGPU. Spheron also has Qwen3.6 with up to 32 users, but all of them sent the same prompt and so picked the same specialists. We left those out.',
   },
   {
     id: 'desktop', title: 'On chips at home', figure: <Measured rows={DESKTOP} />,
