@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
-import { BATCH_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RTX5090_SOURCE } from '../engine/calibration'
-import { DESKTOP, FITTED, HELD_OUT, Measured, missOf } from '../components/Measured'
+import { BATCH_SOURCE, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
+import { DESKTOP, FITTED, HELD_OUT, Measured, missOf, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
 import { OneChanges } from '../components/OneChanges'
 import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
-import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, USABLE_MEMORY } from '../engine/decode'
+import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, DENSE_LAYER_SECONDS, PACKED_LAYER_SECONDS, USABLE_MEMORY } from '../engine/decode'
 import { PUBLISHED_FILES, predictedGigabytes, type PublishedFile } from '../engine/files'
 import { findModel } from '../engine/models'
 import { percent } from '../format'
@@ -17,6 +17,7 @@ const FORMULAS: [ReactNode, ReactNode, string][] = [
   ['Speed', '1 ÷ time per token for each user, times users for the total', 'When reading is the longer one, the setup is memory-bound.'],
 ]
 
+const micro = (seconds: number) => Math.round(seconds * 1e6)
 const layerCosts = RTX_5090_TESTERS.map((t) => Math.round(t.layerSeconds * 1e6))
 
 const FORMAT: Record<PublishedFile['format'], string> = { nvfp4: 'NVFP4', mxfp4: 'MXFP4', awq: 'AWQ', fp8: 'FP8' }
@@ -56,7 +57,7 @@ const CHAPTERS: Chapter[] = [
     ),
     body: <>
       <p>The fairest test uses results the model never saw. For <Out href={BATCH_SOURCE}>1 to 64 users on one H100</Out>, the estimates for Qwen3 8B land within {missOf(HELD_OUT)}. A small mixture-of-experts model is within 30%.</p>
-      <p>For <Out href={FULL_LOAD_SOURCE}>NVIDIA’s fully loaded servers</Out>, a 70B model on one or two GPUs is within 25%, and so is a 31B model on Groq chips.</p>
+      <p>For <Out href={FULL_LOAD_SOURCE}>NVIDIA’s fully loaded servers</Out>, a 70B model on one or two GPUs is within 30%, and a 31B model on Groq chips is within 25%.</p>
       <p>The model was tuned on Llama 3.1 8B from the first source, one 32B run on four GPUs, and <Out href={MEASURED_SOURCE}>one-user tests on an H100 NVL</Out>. It matches the one-user tests within {missOf(FITTED)}, which shows a good fit and not an independent check.</p>
     </>,
   },
@@ -66,8 +67,22 @@ const CHAPTERS: Chapter[] = [
     body: <>
       <p>Four bits per weight is not the whole file. Small groups of weights share a scale, which adds half a bit to each weight in NVIDIA’s NVFP4 and less in AMD’s MXFP4 and in AWQ. The model uses NVFP4 on a B200 and Rubin, MXFP4 on an MI355X and AWQ on chips without 4-bit units.</p>
       <p>Files for servers also keep two tables in 16 bits: the one that turns words into numbers and the one that turns them back. Small models feel it most. Llama 3.1 8B averages 6 bits per weight and Llama 3.1 405B 4.6.</p>
-      <p>None of this was tuned. It follows from each format’s definition, and lands within {percent(worstFile)} of the files people download. Speeds in 4 bits are a separate matter: we have only two server results to check them against.</p>
+      <p>None of this was tuned. It follows from each format’s definition, and lands within {percent(worstFile)} of the files people download. Speeds are a separate matter, and come next.</p>
     </>,
+  },
+  {
+    id: 'packed', title: 'Smaller weights on servers', figure: (
+      <div className="grid gap-10">
+        <div><h3 className="mb-4">Kept out of the tuning</h3><Measured rows={PACKED_CHECKS} /></div>
+        <div><h3 className="mb-4">Used for the tuning: one user</h3><Measured rows={PACKED_FITTED} /></div>
+      </div>
+    ),
+    body: <>
+      <p>Weights in 8 or 4 bits have to be unpacked before they are used. On a server that raises the fixed cost of a layer from {micro(DENSE_LAYER_SECONDS)} to about {micro(PACKED_LAYER_SECONDS)} millionths of a second. Until December 2026 we left this out, and our 8-bit speeds for an 8B model on an H100 were 31% too fast.</p>
+      <p>The figure comes from a 70B model in 8 bits on three chips, <Out href={SPHERON_SOURCE}>measured by Spheron</Out>. It then matches an 8B model that <Out href={FASTGPU_SOURCE}>FastGPU</Out> timed on an H100 within 3%.</p>
+      <p>In 4 bits we are still too fast. FastGPU’s Qwen3 32B wrote 78 tokens per second for one user on an H100, where we say 106. Only one tester shows this so far, so the range covers it and the estimate stays as it is.</p>
+    </>,
+    note: 'Both companies rent out or compare GPUs. The 70B tested was Llama 3.3, which has the same shape as 3.1. The servers ran vLLM in November and December 2026. With 16 users, part of the time goes to reading other people’s prompts.',
   },
   {
     id: 'desktop', title: 'On chips at home', figure: <Measured rows={DESKTOP} />,
@@ -126,7 +141,7 @@ const CHAPTERS: Chapter[] = [
         <li>Reading the prompt. These are writing speeds only.</li>
         <li>Differences in how chips are linked. Sharing a model costs a fixed time per layer, taken from one test on four H100s.</li>
         <li>Splitting a model the way llama.cpp does by default, where cards take turns and a second one adds room but no speed.</li>
-        <li>Speed-ups such as speculative decoding, and slowdowns from the server software. On an H100, llama.cpp reached about half the speed shown here.</li>
+        <li>Speed-ups such as speculative decoding, and slowdowns from the server software. On an H100, llama.cpp ran a 7B model about a fifth slower than the speeds shown here.</li>
         <li>Chips without 4-bit units still compute INT4 weights in a wider format. Chat histories stay in 16 bits.</li>
         <li>{percent(1 - USABLE_MEMORY)} of memory is set aside for the server itself.</li>
       </ul>

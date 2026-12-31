@@ -1,4 +1,4 @@
-import { MEASURED, MEASURED_BATCHES, MEASURED_LLAMA_CPP, predictedBatchMs, predictedLlamaCpp, predictedMs } from '../engine/calibration'
+import { MEASURED, MEASURED_BATCHES, MEASURED_LLAMA_CPP, MEASURED_SERVERS, predictedBatchMs, predictedLlamaCpp, predictedMs, predictedServerMs } from '../engine/calibration'
 import { isDesktop } from '../engine/hardware'
 import { findModel } from '../engine/models'
 import { QUANT_LABEL, tokens } from '../format'
@@ -10,6 +10,14 @@ export const FITTED: Row[] = MEASURED.map((m) => ({ name: findModel(m.model)!.na
 /** A model the tuning never saw, from one user to a full batch. */
 export const HELD_OUT: Row[] = MEASURED_BATCHES.filter((p) => p.model.id === 'qwen3-8b')
   .map((p) => ({ name: p.users === 1 ? '1 user' : `${p.users} users`, note: '', ms: p.ms, predicted: predictedBatchMs(p) }))
+
+const serverRows = (points: typeof MEASURED_SERVERS): Row[] => points.map((p) => ({
+  name: `${p.model.name}, ${QUANT_LABEL[p.quant]}`, note: `${p.hardware.shortName}, ${p.users === 1 ? '1 user' : `${p.users} users`}`,
+  ms: p.ms, predicted: predictedServerMs(p),
+}))
+/** Shrunken models on servers: what set the cost of unpacking, and what checks it. */
+export const PACKED_FITTED = serverRows(MEASURED_SERVERS.filter((p) => p.fitted))
+export const PACKED_CHECKS = serverRows(MEASURED_SERVERS.filter((p) => !p.fitted && p.quant !== 'fp16'))
 
 const DESKTOP_POINTS = MEASURED_LLAMA_CPP.filter((p) => isDesktop(p.hardware) && !p.model.moe && !p.fitted)
 const missed = (p: (typeof DESKTOP_POINTS)[number]) => Math.abs(p.tokensPerSecond / predictedLlamaCpp(p) - 1)

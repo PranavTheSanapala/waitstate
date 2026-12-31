@@ -97,7 +97,10 @@ const CASES: Case[] = [
   {
     icon: <BitsIcon />, ask: 'Does INT4 make chat feel faster?',
     scenario: parseScenario('?model=32b&quant=int4&gpu=h100&batch=1&ctx=4096'),
-    answer: (s) => `Yes, while memory is the limit. A 32B model on an H100 goes from ${num(speed({ ...s, quant: 'fp8' }).tokensPerSecondPerUser)} to ${num(speed(s).tokensPerSecondPerUser)} tokens per second.`,
+    answer: (s) => {
+      const range = evaluate(s)[0]!.range!
+      return `A little, for one user. A 32B model on an H100 goes from about ${num(speed({ ...s, quant: 'fp8' }).tokensPerSecondPerUser)} tokens per second in FP8 to somewhere between ${num(range.low)} and ${num(range.high)}.`
+    },
   },
   {
     icon: <PeopleIcon />, ask: 'How many people can share one H100?',

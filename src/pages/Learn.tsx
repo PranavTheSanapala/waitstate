@@ -110,6 +110,9 @@ function Quantized() {
 const gpu = evaluate(parseScenario('?model=8b&quant=fp8&gpu=h100&batch=1&ctx=4096'))[0]!
 const groq = evaluate(parseScenario('?model=70b&quant=fp8&gpu=groq-rack&batch=1&ctx=4096'))[0]!
 
+const inFormat = (quant: Precision) => evaluate({ ...parseScenario('?model=8b&quant=fp16&gpu=h100&batch=1&ctx=4096'), quant })[0]!.estimate.tokensPerSecondPerUser
+const fp8Gain = inFormat('fp8') / inFormat('fp16') - 1
+
 const CHAPTERS: Chapter[] = [
   {
     id: 'full-read', title: 'Every word costs a full read', figure: <FullRead scenario={SHARED} />,
@@ -140,9 +143,9 @@ const CHAPTERS: Chapter[] = [
     </>,
   },
   {
-    id: 'quantization', title: 'Smaller weights arrive sooner', figure: <Quantized />, note: 'Estimated for Llama 3.1 8B on one H100, one user with a 4K-token chat.',
+    id: 'quantization', title: 'Smaller weights arrive sooner', figure: <Quantized />, note: 'Estimated for Llama 3.1 8B on one H100, one user with a 4K-token chat. The one published test of INT4 on this chip was slower than we estimate.',
     body: <>
-      <p>Quantization stores each weight in fewer bits. Half the bytes is half the wait, so speed nearly doubles.</p>
+      <p>Quantization stores each weight in fewer bits. Half the bytes is half the reading. Unpacking them takes some of that back, so FP8 makes this model about {percent(fp8Gain)} faster and not twice as fast.</p>
       <p>The cost is precision. FP8 is usually hard to tell apart from the original, while INT4 can lose some quality.</p>
     </>,
   },
