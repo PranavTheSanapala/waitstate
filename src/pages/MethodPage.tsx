@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
-import { BATCH_SOURCE, FASTGPU_RAW_SOURCE, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RED_HAT_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
+import { SharedExperts } from '../components/SharedExperts'
+import { BATCH_SOURCE, FASTGPU_RAW_SOURCE, FASTGPU_SCRIPT, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RED_HAT_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
 import { DESKTOP, FITTED, HELD_OUT, Measured, missOf, MOE_ONE_USER, MOE_SHARED, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
 import { OneChanges } from '../components/OneChanges'
 import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, DENSE_LAYER_SECONDS, PACKED_LAYER_SECONDS, USABLE_MEMORY, WIDEN_SECONDS_PER_WEIGHT } from '../engine/decode'
+import { EXPERT_COUNTS, shareOfExperts } from '../engine/experts'
 import { PUBLISHED_FILES, predictedGigabytes, type PublishedFile } from '../engine/files'
 import { findModel } from '../engine/models'
 import { percent } from '../format'
@@ -91,14 +93,17 @@ const CHAPTERS: Chapter[] = [
       <div className="grid gap-10">
         <div><h3 className="mb-4">One user</h3><Measured rows={MOE_ONE_USER} /></div>
         <div><h3 className="mb-4">16 users</h3><Measured rows={MOE_SHARED} /></div>
+        <SharedExperts />
       </div>
     ),
     body: <>
       <p>These models hold many specialists and use a few of them for each word. None of the results here were used for tuning.</p>
       <p>For one user, the estimates are within {missOf(MOE_ONE_USER)}, and within 9% without the two 4-bit results on an H100, where we are still too fast.</p>
-      <p>With 16 users our time per token is up to {missOf(MOE_SHARED)} too long. We assume that everyone’s specialists are picked at random. If some are more popular, as we suspect, there is less to read. Both chips miss by about as much, so the cause is in the model and not in one of them. The simulator’s range is wider for a group than for one user because of this.</p>
+      <p>A group needs more specialists than one person, and the chip has to read them all. How many more depends on whether people pick the same ones. Nobody publishes that, so we counted it ourselves, by running three models from their published weights on everyday questions.</p>
+      <p>Some specialists are popular. When 16 people chat with Qwen3 30B-A3B, each layer needs {Math.round(EXPERT_COUNTS.qwen3.counted[16])} of its {EXPERT_COUNTS.qwen3.experts}, where random picks would need {Math.round(EXPERT_COUNTS.qwen3.experts * shareOfExperts({ experts: 128, perToken: 8 }, 16))}. The simulator now uses that count.</p>
+      <p>The speed tests turned out to be easier than real chats. <Out href={FASTGPU_SCRIPT}>FastGPU’s script</Out> sends random words, the model answers with more of them, and that text leans on far fewer specialists. With the count for random words, we are at most {missOf(MOE_SHARED)} too fast for 16 users. Before January 2027 we assumed random picks and were up to 51% too slow. Real groups should run slower than such a test says.</p>
     </>,
-    note: 'Qwen3.6 was timed by Spheron and gpt-oss by FastGPU. Spheron also has Qwen3.6 with up to 32 users, but all of them sent the same prompt and so picked the same specialists. We left those out.',
+    note: 'The counts come from 32 chats and 16 random-word answers written by gpt-oss 20B, and the script is in the repository under tools/experts. Qwen3.6 was timed by Spheron and gpt-oss by FastGPU. Spheron also has Qwen3.6 with up to 32 users, but all of them sent the same prompt and so picked the same specialists. We left those out.',
   },
   {
     id: 'desktop', title: 'On chips at home', figure: <Measured rows={DESKTOP} />,
