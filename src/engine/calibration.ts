@@ -22,6 +22,7 @@ export const GEFORCE_2026_SOURCE = 'https://computingforgeeks.com/rtx-3090-vs-50
 export const RTX5090_OS_SOURCE = 'https://github.com/ggml-org/llama.cpp/issues/28196'
 export const SPHERON_SOURCE = 'https://github.com/spheronai/gpu-benchmarks/blob/main/data/catalog.csv'
 export const RED_HAT_SOURCE = 'https://arxiv.org/abs/2411.02355'
+export const FASTGPU_RAW_SOURCE = 'https://github.com/founden-bot/llm-serving-gpu-benchmarks/blob/main/raw/RTX-PRO-6000.jsonl'
 export const FASTGPU_SOURCE =
   'https://github.com/founden-bot/fastgpu-cloud-gpu-prices/blob/main/benchmarks/2026-12-26-llm-serving-gpu-benchmarks.csv'
 
@@ -162,7 +163,8 @@ const server = (
  * has Qwen3 32B in 4 bits on an H100 at 69.9 tok/s, but its 16-bit speed is 40% below everyone else's.
  * Also left out: Qwen3.6 with several users, because Spheron sent every user the same prompt. They
  * then pick the same experts, and 32 of them wait only 1.6 times as long as one (we say 2.9).
- * Neither company says which edition of the RTX PRO 6000 it rents; the other one has 12% more bandwidth.
+ * FastGPU's raw logs name the RTX PRO 6000 they rented as the Server Edition, the one listed on the site, so
+ * being 4 to 9% too slow there is our own miss. Spheron does not name its edition; the other one has 12% more bandwidth.
  */
 export const MEASURED_SERVERS: readonly ServerPoint[] = [
   ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'h100', 1250, { 1: 26.87 }, { fitted: true }),

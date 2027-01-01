@@ -147,7 +147,7 @@ The cost of widening 4-bit weights on an H100 was set on one result, FastGPU's Q
 then misses by as much in 4 bits as in 8, where it used to miss by 63% against 13%. And gpt-oss with 16 users is now too slow by the same amount on an
 H100 and on an RTX PRO 6000 (30% and 32% for the 20B, 51% and 48% for the 120B), so one cause can explain both. Before, two errors on the H100 cancelled out.
 
-Neither company says which RTX PRO 6000 it rents. The site lists the Server Edition (1,597 GB/s); the Workstation Edition has 12% more.
+FastGPU's [raw logs](https://github.com/founden-bot/llm-serving-gpu-benchmarks/blob/main/raw/RTX-PRO-6000.jsonl) name its RTX PRO 6000 as the Server Edition (1,597 GB/s), which is the one the site lists. So faster memory does not explain why we are 4 to 9% too slow there. Most likely this chip does better than the 88% of rated bandwidth we give every chip. Spheron does not name its edition; the Workstation Edition has 12% more.
 
 With several users on a mixture of experts the estimate is on the slow side, probably because it takes every user's experts to be picked at random.
 

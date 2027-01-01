@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
-import { BATCH_SOURCE, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RED_HAT_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
+import { BATCH_SOURCE, FASTGPU_RAW_SOURCE, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RED_HAT_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
 import { DESKTOP, FITTED, HELD_OUT, Measured, missOf, MOE_ONE_USER, MOE_SHARED, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
 import { OneChanges } from '../components/OneChanges'
 import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
@@ -80,7 +80,7 @@ const CHAPTERS: Chapter[] = [
     body: <>
       <p>Weights in 8 or 4 bits have to be unpacked before they are used. On a server that raises the fixed cost of a layer from {micro(DENSE_LAYER_SECONDS)} to about {micro(PACKED_LAYER_SECONDS)} millionths of a second. Until December 2026 we left this out, and our 8-bit speeds for an 8B model on an H100 were 31% too fast.</p>
       <p>The figure comes from a 70B model in 8 bits on three chips, <Out href={SPHERON_SOURCE}>measured by Spheron</Out>. It then matches an 8B model that <Out href={FASTGPU_SOURCE}>FastGPU</Out> timed on an H100 within 3%.</p>
-      <p>On an RTX PRO 6000 the same figure holds in 8 and 4 bits, for both companies: every estimate is 4 to 9% too slow. They may have used the edition with 12% more memory speed, and don’t say.</p>
+      <p>On an RTX PRO 6000 the same figure holds in 8 and 4 bits, for both companies: every estimate is 4 to 9% too slow. A faster edition of the card exists, but <Out href={FASTGPU_RAW_SOURCE}>FastGPU’s logs</Out> show it rented the same one we list. So the card probably reaches more of its rated memory speed than we give it.</p>
       <p>An H100 can’t calculate in 4 bits, so it first widens every weight it reads. We count {(WIDEN_SECONDS_PER_WEIGHT * 1e12).toFixed(2)} milliseconds for each billion weights. Before January 2027 we left that out, and said 106 tokens per second for a 32B model that FastGPU timed at 78. The same file on an RTX PRO 6000, which has 4-bit units, never showed the gap.</p>
       <p>That cost was set on FastGPU’s result alone. <Out href={RED_HAT_SOURCE}>A second team’s 70B</Out> on an H100 backs it up: we are about 13% too fast in both 4 and 8 bits, so 4 bits no longer stand out. Their software was from 2024, which may explain the rest. An H200 has the same processor, so we give it the same cost, but found no test of one.</p>
     </>,

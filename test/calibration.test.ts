@@ -55,7 +55,7 @@ describe('vLLM on rented servers', () => {
     expect(miss(ratio(p), 1)).toBeLessThan(0.07)
   })
 
-  // Two testers and three formats, all slow by about the same. The edition they rent may have faster memory.
+  // Two testers and three formats, all slow by about the same. FastGPU had the edition we list, so memory speed is not why.
   it.each(dense.filter(onPro))(`${name}, 4 to 9%% too slow`, (p) => {
     expect(ratio(p)).toBeGreaterThan(1.03)
     expect(ratio(p)).toBeLessThan(1.09)
