@@ -112,6 +112,8 @@ const groq = evaluate(parseScenario('?model=70b&quant=fp8&gpu=groq-rack&batch=1&
 
 const inFormat = (quant: Precision) => evaluate({ ...parseScenario('?model=8b&quant=fp16&gpu=h100&batch=1&ctx=4096'), quant })[0]!.estimate.tokensPerSecondPerUser
 const fp8Gain = inFormat('fp8') / inFormat('fp16') - 1
+const { stepSeconds, widenSeconds } = evaluate(parseScenario('?model=8b&quant=int4&gpu=h100&batch=1&ctx=4096'))[0]!.estimate
+const int4Lost = percent(widenSeconds / (1 / inFormat('fp8') - stepSeconds + widenSeconds))
 
 const CHAPTERS: Chapter[] = [
   {
@@ -143,9 +145,10 @@ const CHAPTERS: Chapter[] = [
     </>,
   },
   {
-    id: 'quantization', title: 'Smaller weights arrive sooner', figure: <Quantized />, note: 'Estimated for Llama 3.1 8B on one H100, one user with a 4K-token chat. The one published test of INT4 on this chip was slower than we estimate.',
+    id: 'quantization', title: 'Smaller weights arrive sooner', figure: <Quantized />, note: 'Estimated for Llama 3.1 8B on one H100, one user with a 4K-token chat.',
     body: <>
       <p>Quantization stores each weight in fewer bits. Half the bytes is half the reading. Unpacking them takes some of that back, so FP8 makes this model about {percent(fp8Gain)} faster and not twice as fast.</p>
+      <p>An H100 can’t calculate in 4 bits, so it has to widen every INT4 weight first. That eats {int4Lost} of what INT4 saves over FP8 here. Newer chips such as the B200 skip that step.</p>
       <p>The cost is precision. FP8 is usually hard to tell apart from the original, while INT4 can lose some quality.</p>
     </>,
   },

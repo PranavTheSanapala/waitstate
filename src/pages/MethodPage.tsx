@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
-import { BATCH_SOURCE, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
+import { BATCH_SOURCE, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RED_HAT_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
 import { DESKTOP, FITTED, HELD_OUT, Measured, missOf, MOE_ONE_USER, MOE_SHARED, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
 import { OneChanges } from '../components/OneChanges'
 import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
-import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, DENSE_LAYER_SECONDS, PACKED_LAYER_SECONDS, USABLE_MEMORY } from '../engine/decode'
+import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, DENSE_LAYER_SECONDS, PACKED_LAYER_SECONDS, USABLE_MEMORY, WIDEN_SECONDS_PER_WEIGHT } from '../engine/decode'
 import { PUBLISHED_FILES, predictedGigabytes, type PublishedFile } from '../engine/files'
 import { findModel } from '../engine/models'
 import { percent } from '../format'
@@ -13,7 +13,7 @@ import { percent } from '../format'
 const FORMULAS: [ReactNode, ReactNode, string][] = [
   ['Bytes read', 'weights + users × chat length × cache bytes per token', 'Everyone shares one read of the weights. Each chat’s history is read separately.'],
   ['Operations', 'users × (2 × active parameters + attention over the chat)', 'One multiply and one add for each weight a token uses.'],
-  ['Time per token', 'bytes ÷ real bandwidth + operations ÷ real compute + a fixed cost per layer', 'Within a layer the two hardly overlap, so their times add up.'],
+  ['Time per token', 'bytes ÷ real bandwidth + operations ÷ real compute + a fixed cost per layer', 'Within a layer the two hardly overlap, so their times add up. 4-bit weights on an H100 or H200 add a cost per weight.'],
   ['Speed', '1 ÷ time per token for each user, times users for the total', 'When reading is the longer one, the setup is memory-bound.'],
 ]
 
@@ -81,9 +81,10 @@ const CHAPTERS: Chapter[] = [
       <p>Weights in 8 or 4 bits have to be unpacked before they are used. On a server that raises the fixed cost of a layer from {micro(DENSE_LAYER_SECONDS)} to about {micro(PACKED_LAYER_SECONDS)} millionths of a second. Until December 2026 we left this out, and our 8-bit speeds for an 8B model on an H100 were 31% too fast.</p>
       <p>The figure comes from a 70B model in 8 bits on three chips, <Out href={SPHERON_SOURCE}>measured by Spheron</Out>. It then matches an 8B model that <Out href={FASTGPU_SOURCE}>FastGPU</Out> timed on an H100 within 3%.</p>
       <p>On an RTX PRO 6000 the same figure holds in 8 and 4 bits, for both companies: every estimate is 4 to 9% too slow. They may have used the edition with 12% more memory speed, and don’t say.</p>
-      <p>In 4 bits on an H100 we are still too fast. FastGPU’s Qwen3 32B wrote 78 tokens per second for one user, where we say 106. The same file on the same company’s RTX PRO 6000 shows no such gap. That chip can calculate in 4 bits and the H100 can’t, which may be why. Only one tester shows it so far, so the range covers it and the estimate stays as it is.</p>
+      <p>An H100 can’t calculate in 4 bits, so it first widens every weight it reads. We count {(WIDEN_SECONDS_PER_WEIGHT * 1e12).toFixed(2)} milliseconds for each billion weights. Before January 2027 we left that out, and said 106 tokens per second for a 32B model that FastGPU timed at 78. The same file on an RTX PRO 6000, which has 4-bit units, never showed the gap.</p>
+      <p>That cost was set on FastGPU’s result alone. <Out href={RED_HAT_SOURCE}>A second team’s 70B</Out> on an H100 backs it up: we are about 13% too fast in both 4 and 8 bits, so 4 bits no longer stand out. Their software was from 2024, which may explain the rest. An H200 has the same processor, so we give it the same cost, but found no test of one.</p>
     </>,
-    note: 'Both companies rent out or compare GPUs. The 70B tested was Llama 3.3, which has the same shape as 3.1. The servers ran vLLM in November and December 2026. With 16 users, part of the time goes to reading other people’s prompts.',
+    note: 'Both companies rent out or compare GPUs. The 70B tested was Llama 3.3, which has the same shape as 3.1. They ran vLLM in November and December 2026. With 16 users, part of the time goes to reading other people’s prompts.',
   },
   {
     id: 'experts', title: 'Mixtures of experts on servers', figure: (
@@ -94,8 +95,8 @@ const CHAPTERS: Chapter[] = [
     ),
     body: <>
       <p>These models hold many specialists and use a few of them for each word. None of the results here were used for tuning.</p>
-      <p>For one user, the estimates are within {missOf(MOE_ONE_USER)}, and within 9% without the two 4-bit results on an H100. We are too fast there, as we are for the dense model above.</p>
-      <p>With 16 users our time per token is up to {missOf(MOE_SHARED)} too long. We assume that everyone’s specialists are picked at random. If some are more popular, as we suspect, there is less to read. The simulator’s range is wider for a group than for one user because of this.</p>
+      <p>For one user, the estimates are within {missOf(MOE_ONE_USER)}, and within 9% without the two 4-bit results on an H100, where we are still too fast.</p>
+      <p>With 16 users our time per token is up to {missOf(MOE_SHARED)} too long. We assume that everyone’s specialists are picked at random. If some are more popular, as we suspect, there is less to read. Both chips miss by about as much, so the cause is in the model and not in one of them. The simulator’s range is wider for a group than for one user because of this.</p>
     </>,
     note: 'Qwen3.6 was timed by Spheron and gpt-oss by FastGPU. Spheron also has Qwen3.6 with up to 32 users, but all of them sent the same prompt and so picked the same specialists. We left those out.',
   },
@@ -156,7 +157,7 @@ const CHAPTERS: Chapter[] = [
         <li>Reading the prompt. These are writing speeds only.</li>
         <li>Differences in how chips are linked. Sharing a model costs a fixed time per layer, taken from one test on four H100s.</li>
         <li>Splitting a model the way llama.cpp does by default, where cards take turns and a second one adds room but no speed.</li>
-        <li>Speed-ups such as speculative decoding, and slowdowns from the server software. On an H100, llama.cpp ran a 7B model about a fifth slower than the speeds shown here.</li>
+        <li>Speed-ups such as speculative decoding, and slowdowns from the server software.</li>
         <li>Chips without 4-bit units still compute INT4 weights in a wider format. Chat histories stay in 16 bits.</li>
         <li>{percent(1 - USABLE_MEMORY)} of memory is set aside for the server itself.</li>
       </ul>
