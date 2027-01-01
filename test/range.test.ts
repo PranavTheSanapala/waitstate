@@ -38,7 +38,7 @@ describe('the likely range', () => {
   })
 
   it.each(MEASURED_SERVERS)('holds $model.name $quant on $hardware.shortName with $users users', (p) => {
-    const r = speedRange(setup({ model: p.model, quant: p.quant, hardware: p.hardware, users: p.users, context: p.context, format: p.format }))!
+    const r = speedRange(setup({ model: p.model, quant: p.quant, hardware: p.hardware, units: p.units ?? 1, users: p.users, context: p.context, format: p.format }))!
     expect(1000 / p.ms).toBeGreaterThanOrEqual(r.low * 0.9999)
     expect(1000 / p.ms).toBeLessThanOrEqual(r.high * 1.0001)
   })

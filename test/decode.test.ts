@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BANDWIDTH_EFFICIENCY, calculationsPerWeight, computeBoundAt, DENSE_LAYER_SECONDS, SPLIT_LAYER_SECONDS,
-  estimateDecode, kvBytesPerToken, paramsRead, type Workload,
+  estimateDecode, kvBytesPerToken, paramsRead, WIDEN_SECONDS_PER_WEIGHT, type Workload,
 } from '../src/engine/decode'
 import { computePrecision, findHardware, HARDWARE } from '../src/engine/hardware'
 import { customModel, findModel, MODELS } from '../src/engine/models'
@@ -137,4 +137,22 @@ it('interpolates custom models between presets and clamps silly sizes', () => {
   expect(customModel(1e9).totalParams).toBe(700e9)
   expect(findModel('0b')).toBeUndefined()
   expect(findModel('banana')).toBeUndefined()
+})
+
+describe('widening 4-bit weights', () => {
+  const overhead = (gpu: string, quant: Workload['quant'], patch: Partial<Workload> = {}) =>
+    estimateDecode(make({ hardware: findHardware(gpu)!, quant, ...patch })).overheadSeconds
+  // The word table and the output layer stay in 16 bits.
+  const cost = (8.03e9 - 2 * 128256 * 4096) * WIDEN_SECONDS_PER_WEIGHT
+
+  it('costs time per weight on servers without 4-bit units, and only in 4 bits', () => {
+    for (const gpu of ['h100', 'h200']) expect(overhead(gpu, 'fp4') - overhead(gpu, 'fp8')).toBeCloseTo(cost, 9)
+    for (const gpu of ['b200', 'rubin', 'mi355x', 'rtxpro6000', 'groq-rack', 'rtx4090', 'm4max'])
+      expect(overhead(gpu, 'fp4')).toBe(overhead(gpu, 'fp8'))
+  })
+
+  it('is shared by chips and does not grow with users', () => {
+    expect(overhead('h100', 'fp4', { users: 32 })).toBeCloseTo(overhead('h100', 'fp4'), 12)
+    expect(overhead('h100', 'fp4', { units: 2 }) - overhead('h100', 'fp8', { units: 2 })).toBeCloseTo(cost / 2, 9)
+  })
 })

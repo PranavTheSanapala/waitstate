@@ -21,6 +21,7 @@ export const RTX4090_2025_SOURCE = 'https://www.hardware-corner.net/rtx-4090-llm
 export const GEFORCE_2026_SOURCE = 'https://computingforgeeks.com/rtx-3090-vs-5090-for-local-ai/'
 export const RTX5090_OS_SOURCE = 'https://github.com/ggml-org/llama.cpp/issues/28196'
 export const SPHERON_SOURCE = 'https://github.com/spheronai/gpu-benchmarks/blob/main/data/catalog.csv'
+export const RED_HAT_SOURCE = 'https://arxiv.org/abs/2411.02355'
 export const FASTGPU_SOURCE =
   'https://github.com/founden-bot/fastgpu-cloud-gpu-prices/blob/main/benchmarks/2026-12-26-llm-serving-gpu-benchmarks.csv'
 
@@ -127,6 +128,7 @@ export interface ServerPoint {
   model: ModelSpec
   quant: Precision
   hardware: HardwareSpec
+  units?: number
   users: number
   /** Average length of the chat while it was being written. */
   context: number
@@ -140,14 +142,20 @@ export interface ServerPoint {
 
 const server = (
   source: string, model: ModelSpec, quant: Precision, gpu: string, context: number, times: Record<number, number>,
-  extra: { fitted?: boolean; format?: ServerPoint['format'] } = {},
+  extra: { fitted?: boolean; units?: number; format?: ServerPoint['format'] } = {},
 ): ServerPoint[] =>
   Object.entries(times).map(([users, ms]) => (
     { model, quant, hardware: findHardware(gpu)!, users: Number(users), context, ms, source, fitted: false, ...extra }))
 
 /**
  * vLLM on rented servers, late 2026, from two companies that rent out or compare GPUs. The
- * 70B rows set PACKED_LAYER_SECONDS. The rest are checks.
+ * 70B rows set PACKED_LAYER_SECONDS and the 32B in 4 bits sets WIDEN_SECONDS_PER_WEIGHT. The rest are checks.
+ *
+ * The last three rows are older, from "Give Me BF16 or Give Me Death?" (vLLM 0.6.4, late 2024).
+ * It gives seconds per answer, so these are the time for 1,024 tokens minus the time for 128,
+ * over the 896 between them, which cancels the reading of the prompt (256 tokens). It does not say
+ * which H100 it has, but 32 ms for 72 GB is faster than the PCIe card's 2 TB/s. Its A100 is left out because the
+ * site has none: there, 8 and 4 bits both lose about 8 to 9 ms against an estimate without widening.
  *
  * Left out: Qwen3.8 27B in 8 bits, whose file keeps some layers in 16, and FastGPU's 64 and 256
  * users, where the time between tokens includes waiting for other people's prompts. AIMultiple
@@ -164,7 +172,8 @@ export const MEASURED_SERVERS: readonly ServerPoint[] = [
   ...server(SPHERON_SOURCE, QWEN38_27B, 'fp16', 'h100', 1250, { 1: 19.69 }),
   ...server(SPHERON_SOURCE, QWEN38_27B, 'fp16', 'h200', 348, { 1: 15 }),
   ...server(FASTGPU_SOURCE, QWEN3_8B, 'fp8', 'h100', 1280, { 1: 4.67, 16: 5.91 }),
-  ...server(FASTGPU_SOURCE, findModel('32b')!, 'fp4', 'h100', 1280, { 1: 12.9, 16: 15.35 }),
+  ...server(FASTGPU_SOURCE, findModel('32b')!, 'fp4', 'h100', 1280, { 1: 12.9 }, { fitted: true }),
+  ...server(FASTGPU_SOURCE, findModel('32b')!, 'fp4', 'h100', 1280, { 16: 15.35 }),
   ...server(SPHERON_SOURCE, findModel('8b')!, 'fp16', 'rtxpro6000', 348, { 1: 11.4 }),
   ...server(SPHERON_SOURCE, QWEN38_27B, 'fp16', 'rtxpro6000', 1280, { 1: 37.68 }),
   ...server(SPHERON_SOURCE, findModel('70b')!, 'fp8', 'rtxpro6000', 1250, { 1: 51.69 }),
@@ -177,10 +186,13 @@ export const MEASURED_SERVERS: readonly ServerPoint[] = [
   ...server(FASTGPU_SOURCE, GPT_OSS_120B, 'fp4', 'h100', 1280, { 1: 4.79, 16: 11.37 }, { format: 'mxfp4' }),
   ...server(FASTGPU_SOURCE, GPT_OSS_20B, 'fp4', 'rtxpro6000', 1280, { 1: 3.84, 16: 7.86 }, { format: 'mxfp4' }),
   ...server(FASTGPU_SOURCE, GPT_OSS_120B, 'fp4', 'rtxpro6000', 1280, { 1: 5.3, 16: 15.43 }, { format: 'mxfp4' }),
+  ...server(RED_HAT_SOURCE, findModel('70b')!, 'fp16', 'h100', 832, { 1: (1000 * (31.3 - 4)) / 896 }, { units: 2 }),
+  ...server(RED_HAT_SOURCE, findModel('70b')!, 'fp8', 'h100', 832, { 1: (1000 * (32.8 - 4.2)) / 896 }),
+  ...server(RED_HAT_SOURCE, findModel('70b')!, 'fp4', 'h100', 832, { 1: (1000 * (28.6 - 3.7)) / 896 }),
 ]
 
-export const predictedServerMs = ({ model, quant, hardware, users, context, format }: ServerPoint): number =>
-  estimateDecode({ model, quant, hardware, units: 1, users, context, format }).stepSeconds * 1000
+export const predictedServerMs = ({ model, quant, hardware, units = 1, users, context, format }: ServerPoint): number =>
+  estimateDecode({ model, quant, hardware, units, users, context, format }).stepSeconds * 1000
 
 export interface FullLoadPoint {
   model: string

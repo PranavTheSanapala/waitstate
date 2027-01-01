@@ -21,7 +21,7 @@ export const CHECKS: readonly Check[] = [
   ...MEASURED.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!findModel(p.model)!.moe, users: 1, units: 1, ratio: predictedMs(p) / p.ms })),
   ...MEASURED_BATCHES.map((p) => ({ quant: 'fp16' as const, desktop: false, moe: !!p.model.moe, users: p.users, units: p.units, ratio: predictedBatchMs(p) / p.ms })),
   ...MEASURED_FULL_LOAD.map((p) => ({ quant: p.quant, desktop: false, moe: !!findModel(p.model)!.moe, users: Infinity, units: p.units, ratio: p.perGpu / predictedFullLoad(p) })),
-  ...MEASURED_SERVERS.map((p) => ({ quant: p.quant, desktop: false, moe: !!p.model.moe, users: p.users, units: 1, ratio: predictedServerMs(p) / p.ms })),
+  ...MEASURED_SERVERS.map((p) => ({ quant: p.quant, desktop: false, moe: !!p.model.moe, users: p.users, units: p.units ?? 1, ratio: predictedServerMs(p) / p.ms })),
   ...MEASURED_LLAMA_CPP.map((p) => ({ quant: p.quant, desktop: isDesktop(p.hardware), moe: !!p.model.moe, users: 1, units: 1, ratio: p.tokensPerSecond / predictedLlamaCpp(p) })),
 ]
 

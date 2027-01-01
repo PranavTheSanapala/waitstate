@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  GEFORCE_LONG_SOURCE, LLAMA_CUDA_SOURCE, MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP, MEASURED_SERVERS, RTX5090_OS_SOURCE,
+  GEFORCE_LONG_SOURCE, LLAMA_CUDA_SOURCE, MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP, MEASURED_SERVERS, RED_HAT_SOURCE, RTX5090_OS_SOURCE,
   predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs, predictedServerMs,
 } from '../src/engine/calibration'
 import { estimateDecode } from '../src/engine/decode'
@@ -47,10 +47,11 @@ describe('vLLM on rented servers', () => {
     expect(miss(ratio(p), 1)).toBeLessThan(0.08)
   })
 
-  const dense = MEASURED_SERVERS.filter((p) => !p.fitted && !p.model.moe)
+  const older = MEASURED_SERVERS.filter((p) => p.source === RED_HAT_SOURCE)
+  const dense = MEASURED_SERVERS.filter((p) => !p.fitted && !p.model.moe && !older.includes(p))
   const onPro = (p: (typeof MEASURED_SERVERS)[number]) => p.hardware.id === 'rtxpro6000'
 
-  it.each(dense.filter((p) => p.quant !== 'fp4' && !onPro(p)))(`${name}, left out of the fit`, (p) => {
+  it.each(dense.filter((p) => !onPro(p)))(`${name}, left out of the fit`, (p) => {
     expect(miss(ratio(p), 1)).toBeLessThan(0.07)
   })
 
@@ -62,22 +63,28 @@ describe('vLLM on rented servers', () => {
 
   const experts = MEASURED_SERVERS.filter((p) => p.model.moe)
   it.each(experts.filter((p) => p.users === 1))(`${name}, never fitted`, (p) => {
-    // 4 bits on an H100 are too fast here as well.
-    expect(miss(ratio(p), 1)).toBeLessThan(p.quant === 'fp4' && !onPro(p) ? 0.2 : 0.09)
+    // gpt-oss on an H100 stays 12% too fast, with the cost of widening its weights counted.
+    expect(miss(ratio(p), 1)).toBeLessThan(p.quant === 'fp4' && !onPro(p) ? 0.11 : 0.09)
   })
   it.each(experts.filter((p) => p.users > 1))(`${name}, roughly`, (p) => {
     // Popular experts are shared more than we assume, so we are too slow.
-    expect(miss(ratio(p), 1)).toBeLessThan(0.48)
+    expect(miss(ratio(p), 1)).toBeLessThan(0.52)
   })
 
-  // Known to be too fast. One tester is not enough to correct it, but the range has to show it.
-  it('writes 4 bits on an H100 up to 37% too fast', () => {
-    const speedups = dense.filter((p) => p.quant === 'fp4' && !onPro(p)).map((p) => 1 / ratio(p) - 1)
-    expect(speedups).toHaveLength(2)
-    for (const s of speedups) {
-      expect(s).toBeGreaterThan(0.2)
-      expect(s).toBeLessThan(0.37)
+  // The point of sharing experts is missed by as much on a chip with 4-bit units as on one without.
+  it('is as slow for 16 users of gpt-oss on an H100 as on an RTX PRO 6000', () => {
+    for (const id of ['gpt-oss-20b', 'gpt-oss-120b']) {
+      const [h100, pro] = ['h100', 'rtxpro6000'].map((gpu) => ratio(experts.find((p) => p.users > 1 && p.model.id === id && p.hardware.id === gpu)!))
+      expect(Math.abs(h100! - pro!)).toBeLessThan(0.05)
     }
+  })
+
+  // The widening cost was set on another tester's 32B. If it were wrong, 4 bits would miss differently from 8.
+  it('misses a 70B by as much in 4 bits as in 8, on a second H100 with software of 2024', () => {
+    const at = (quant: string) => ratio(older.find((p) => p.quant === quant)!)
+    expect(miss(at('fp16'), 1)).toBeLessThan(0.03)
+    expect(miss(at('fp8'), 1)).toBeLessThan(0.12)
+    expect(Math.abs(at('fp4') - at('fp8'))).toBeLessThan(0.01)
   })
 })
 
@@ -128,11 +135,9 @@ describe('one user with llama.cpp', () => {
     expect(miss(added(predictedLlamaCpp), added((p) => p.tokensPerSecond))).toBeLessThan(limit)
   })
 
-  // The site assumes server software on an H100. Recorded so that nobody expects this from llama.cpp.
-  it('is slower on an H100 than the server software we assume there', () => {
-    const p = MEASURED_LLAMA_CPP.find((q) => q.hardware.id === 'h100')!
-    expect(ratio(p)).toBeGreaterThan(1.15)
-    expect(ratio(p)).toBeLessThan(1.3)
+  // The site assumes server software on an H100. In 4 bits that turns out no faster than llama.cpp.
+  it('matches the server software we assume on an H100', () => {
+    expect(miss(ratio(MEASURED_LLAMA_CPP.find((q) => q.hardware.id === 'h100')!), 1)).toBeLessThan(0.03)
   })
 })
 

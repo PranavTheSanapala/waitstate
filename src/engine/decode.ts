@@ -33,7 +33,7 @@ export const KV_BYTES = 2
 export const USABLE_MEMORY = 0.92
 
 /**
- * Five figures fitted to published vLLM measurements, listed in calibration.ts
+ * Six figures fitted to published vLLM measurements, listed in calibration.ts
  * with the ones held back to check them.
  *
  * A step is the time to read memory, plus the time to compute, plus a fixed cost
@@ -49,10 +49,16 @@ export const MOE_LAYER_SECONDS = 60e-6
 /**
  * Weights stored in 8 or 4 bits have to be unpacked, and on a server a layer then costs this
  * much instead. Fitted to a 70B model in 8 bits on an H100, H200 and B200, which alone would
- * give 34, 49 and 64 µs. Both formats share it, though 4 bits on an H100 seem to cost about twice
- * as much: only one tester shows that.
+ * give 34, 49 and 64 µs. Both formats share it.
  */
 export const PACKED_LAYER_SECONDS = 50e-6
+/**
+ * A server chip without 4-bit units also spends this long on every 4-bit weight it reads, to
+ * widen it before it can calculate. Fitted to one result, Qwen3 32B on an H100 with one user.
+ * A second tester's 70B then misses by as much in 4 bits as in 8, and the cost follows the
+ * weights read and not the layers: see calibration.ts. The H200 has the same processor and no test.
+ */
+export const WIDEN_SECONDS_PER_WEIGHT = 0.11e-12
 /**
  * llama.cpp spends longer on each layer, and reads the cache less efficiently than
  * the weights. The GeForce figures are fitted to dense 4-bit models from two testers and
@@ -110,6 +116,8 @@ export interface DecodeEstimate {
   memorySeconds: number
   computeSeconds: number
   overheadSeconds: number
+  /** The part of overheadSeconds that goes to widening 4-bit weights. 0 on chips with 4-bit units. */
+  widenSeconds: number
   /** Share of the step spent computing. The rest is waiting. */
   computingShare: number
   tokensPerSecondPerUser: number
@@ -179,6 +187,14 @@ export function layerSeconds(hw: HardwareSpec, model: ModelSpec, quant: Precisio
   return model.moe ? Math.max(dense, MOE_LAYER_SECONDS) : dense
 }
 
+/** Time all chips together spend widening the 4-bit weights of one step. */
+function widenSeconds(w: Workload, users: number): number {
+  const { model, hardware: hw } = w
+  if (w.quant !== 'fp4' || isDesktop(hw) || hw.sharding === 'pipeline' || hw.flops.fp4 !== undefined) return 0
+  const narrow = paramsRead(model, users) - 2 * (model.tableParams ?? 0) - (model.wideParams ?? 0)
+  return narrow * WIDEN_SECONDS_PER_WEIGHT
+}
+
 /** Two operations per active weight, plus attention over the cached tokens. */
 export function flopsPerToken(m: ModelSpec, context: number): number {
   return 2 * m.activeParams + 4 * m.layers * m.heads * m.headDim * context
@@ -213,7 +229,8 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const memorySeconds = (weightsRead + cacheRead * cacheCost(hw, model)) / (hw.bandwidth * lanes * efficiency)
   const computeSeconds = (group * flops) / (chipFlops * lanes * COMPUTE_EFFICIENCY)
   const splitSeconds = !pipeline && chips > 1 ? w.splitLayerSeconds ?? SPLIT_LAYER_SECONDS : 0
-  const overheadSeconds = model.layers * (layerSeconds(hw, model, w.quant) + splitSeconds)
+  const widening = widenSeconds(w, group) / lanes
+  const overheadSeconds = model.layers * (layerSeconds(hw, model, w.quant) + splitSeconds) + widening
   const stepSeconds = memorySeconds + computeSeconds + overheadSeconds
 
   const achievedFlops = (users * flops) / stepSeconds
@@ -229,6 +246,7 @@ export function estimateDecode(w: Workload): DecodeEstimate {
     memorySeconds,
     computeSeconds,
     overheadSeconds,
+    widenSeconds: widening,
     computingShare: computeSeconds / stepSeconds,
     tokensPerSecondPerUser: 1 / stepSeconds,
     tokensPerSecondTotal: users / stepSeconds,
