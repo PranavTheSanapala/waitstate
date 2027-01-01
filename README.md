@@ -88,7 +88,8 @@ total        = users / step time
   chip compute-bound. Each user also brings a history that must be read for every token. At 4K tokens of context, an
   8B model on an H100 stays memory-bound however many users share it.
 - **A setup that doesn't fit gets no speed**, only the closest changes that would make it fit.
-- **Mixture-of-experts** models read more experts as users are added, because different users pick different ones.
+- **Mixture-of-experts** models read more experts as users are added, because different users pick different ones, but fewer than random picks
+  would need, because some experts are popular. How many was [counted](src/engine/experts.ts) by running the models: 16 chats with Qwen3 30B-A3B need 68 of a layer's 128, not 82.
 - **A Groq rack is a pipeline.** One user moves at one chip's 150 TB/s, not the rack's 40 PB/s. Dividing by the
   rack's total would give millions of tokens per second.
 
@@ -115,7 +116,7 @@ hold the model to every row below:
 | Llama 3.1 8B, Qwen3.8 27B and Llama 3.3 70B on an RTX PRO 6000, one user (Spheron); Qwen3 8B in 8 bits and 32B in 4, 1 and 16 users (FastGPU) | no | 9%, all too slow |
 | Qwen3.6 35B-A3B (mixture of experts) on an H100, H200 and RTX PRO 6000, one user (Spheron) | no | 8% |
 | gpt-oss 20B and 120B (mixtures of experts) on an RTX PRO 6000 and H100, one user (FastGPU) | no | 9% on the first; 12% on the H100, too fast |
-| The same with 16 users | no | 52% on the H100 and 48% on the RTX PRO 6000, too slow |
+| The same with 16 users, who were sent random words | no | 10% for the 20B, 18% for the 120B, too fast |
 | A 31B model on Groq, one user | no | 25% |
 | Llama 2 7B in 16, 8 and 4 bits on an M4 Max, one user, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/discussions/4167)) | yes | 3% |
 | Qwen3 8B, 14B and 32B in 4 bits on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp of late 2025 ([4090](https://www.hardware-corner.net/rtx-4090-llm-benchmarks/), [5090](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | yes | 5% on the 4090; 17% on the 5090, too fast |
@@ -144,12 +145,26 @@ thing found 61% from closing a chat app that was drawing on the same card (38% w
 On one PC with nothing else on the card, Ubuntu was 5% faster than Windows, with a different program on each side.
 
 The cost of widening 4-bit weights on an H100 was set on one result, FastGPU's Qwen3 32B. Two things back it up. A second tester's 70B
-then misses by as much in 4 bits as in 8, where it used to miss by 63% against 13%. And gpt-oss with 16 users is now too slow by the same amount on an
-H100 and on an RTX PRO 6000 (30% and 32% for the 20B, 51% and 48% for the 120B), so one cause can explain both. Before, two errors on the H100 cancelled out.
+then misses by as much in 4 bits as in 8, where it used to miss by 63% against 13%. And gpt-oss with 16 users misses by the same amount on an
+H100 and on an RTX PRO 6000, so one cause can explain both. Before, two errors on the H100 cancelled out.
 
 FastGPU's [raw logs](https://github.com/founden-bot/llm-serving-gpu-benchmarks/blob/main/raw/RTX-PRO-6000.jsonl) name its RTX PRO 6000 as the Server Edition (1,597 GB/s), which is the one the site lists. So faster memory does not explain why we are 4 to 9% too slow there. Most likely this chip does better than the 88% of rated bandwidth we give every chip. Spheron does not name its edition; the Workstation Edition has 12% more.
 
-With several users on a mixture of experts the estimate is on the slow side, probably because it takes every user's experts to be picked at random.
+Nobody publishes how many experts a group of users shares, so [`tools/experts`](tools/experts/count_experts.py) counts it. It runs gpt-oss 20B, gpt-oss 120B and
+Qwen3 30B-A3B from their published weights, without a GPU, and looks at which experts each token picks. The average number a layer needs for 16 users:
+
+| Model | Text | Counted | If picks were random |
+|---|---|---|---|
+| Qwen3 30B-A3B | everyday chats | 68 of 128 | 82 |
+| gpt-oss 20B | everyday chats | 24 of 32 | 28 |
+| gpt-oss 120B | everyday chats | 41 of 128 | 51 |
+| gpt-oss 20B | random words | 16 of 32 | 28 |
+| gpt-oss 120B | random words | 23 of 128 | 51 |
+
+Random words matter because speed tests send them, FastGPU's included. The model answers with more random words, which need far fewer
+experts than real chats, so such a test should make a mixture of experts look faster for a group than it will be. With the count for random words our
+estimates for 16 users went from 30 to 51% too slow to 7 to 18% too fast. The count is small: 32 chats and 16 random-word answers, all written by gpt-oss 20B.
+OLMoE has not been counted, so its users still pick at random here.
 
 The cost of sharing a model between chips is the weakest figure: two engines on the same four GPUs differed by 3×.
 No usable result was found for the MI355X or Rubin. Prompt processing and speculative decoding are left out.
