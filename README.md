@@ -68,6 +68,7 @@ For one decode step, in which every user gets one token:
 bytes read   = weights + users × context × KV bytes per token
 operations   = users × (2 × active parameters + attention over the context)
 step time    = bytes / (bandwidth × 0.88) + operations / (peak compute × 0.8) + layers × cost per layer
+               (+ 4-bit weights read × 0.11 ps, on servers without 4-bit units)
 per user     = 1 / step time
 total        = users / step time
 ```
@@ -76,6 +77,8 @@ total        = users / step time
   hardly any overlap within a layer, and the roofline was up to 19% too fast at 64 users.
 - **A layer has a fixed cost:** 20 µs in 16 bits, 50 µs on a server when 8 or 4-bit weights have to be unpacked, or 60 µs with
   experts to route to. Several chips sharing it add 70 µs.
+- **An H100 or H200 has to widen 4-bit weights** before it can calculate, which takes 0.11 ms for each billion it reads. Chips with
+  4-bit units skip that. It makes a 32B model in 4 bits 27% slower on an H100 than its memory traffic suggests. No H200 result was found; it has the same processor.
 - **Desktop chips are assumed to run llama.cpp.** That costs 25 µs a layer on a GeForce and 90 µs on a Mac, and reading the
   cache takes 1.2 times as long as its size suggests on a GeForce (1.4 with experts) and 1.7 times on a Mac. Its files are bigger than their names: 8.5 bits per weight for Q8_0 and about 4.9 for Q4_K_M.
 - **A 4-bit weight on a server takes more than 4 bits.** Its scales make it 4.5 in NVFP4 (B200, Rubin, RTX PRO 6000), 4.25 in MXFP4 (MI355X)
@@ -107,11 +110,12 @@ hold the model to every row below:
 | Llama 3.3 70B in 8 bits on an H100, H200 and B200, one user, vLLM ([Spheron](https://github.com/spheronai/gpu-benchmarks)) | yes | 8% |
 | Llama 3.1 8B on an H100 and Qwen3.8 27B on an H100 and H200, 16 bits, one user (same source) | no | 7% |
 | Qwen3 8B in 8 bits on an H100, 1 and 16 users, vLLM ([FastGPU](https://github.com/founden-bot/fastgpu-cloud-gpu-prices/blob/main/benchmarks/2026-12-26-llm-serving-gpu-benchmarks.csv)) | no | 3% |
-| Qwen3 32B in 4 bits (AWQ) on an H100, 1 and 16 users (same source) | no | 37%, too fast |
+| Qwen3 32B in 4 bits (AWQ) on an H100 (same source) | one user yes, 16 users no | 1% for one, 4% for 16 |
+| Llama 3.1 70B on H100s, one user, vLLM of late 2024 ([arXiv 2411.02355](https://arxiv.org/abs/2411.02355)) | no | 3% in 16 bits on two; 14% in both 8 and 4 bits on one, too fast |
 | Llama 3.1 8B, Qwen3.8 27B and Llama 3.3 70B on an RTX PRO 6000, one user (Spheron); Qwen3 8B in 8 bits and 32B in 4, 1 and 16 users (FastGPU) | no | 9%, all too slow |
 | Qwen3.6 35B-A3B (mixture of experts) on an H100, H200 and RTX PRO 6000, one user (Spheron) | no | 8% |
-| gpt-oss 20B and 120B (mixtures of experts) on an RTX PRO 6000 and H100, one user (FastGPU) | no | 9% on the first; 19% on the H100, too fast |
-| The same with 16 users | no | 8% on the H100; 48% on the RTX PRO 6000, too slow |
+| gpt-oss 20B and 120B (mixtures of experts) on an RTX PRO 6000 and H100, one user (FastGPU) | no | 9% on the first; 12% on the H100, too fast |
+| The same with 16 users | no | 52% on the H100 and 48% on the RTX PRO 6000, too slow |
 | A 31B model on Groq, one user | no | 25% |
 | Llama 2 7B in 16, 8 and 4 bits on an M4 Max, one user, llama.cpp ([source](https://github.com/ggml-org/llama.cpp/discussions/4167)) | yes | 3% |
 | Qwen3 8B, 14B and 32B in 4 bits on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp of late 2025 ([4090](https://www.hardware-corner.net/rtx-4090-llm-benchmarks/), [5090](https://www.hardware-corner.net/en/rtx-5090-llm-benchmarks/)) | yes | 5% on the 4090; 17% on the 5090, too fast |
@@ -126,7 +130,7 @@ hold the model to every row below:
 | Qwen3 30B-A3B (mixture of experts) in 4 bits on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp | no | 11% on the 4090; 30% on the 5090, too fast |
 | Qwen3.5 27B in 4 bits on an RTX 5090 under Ubuntu 26.04, empty chat, llama.cpp of September 2026 ([source](https://github.com/ggml-org/llama.cpp/issues/28196)) | no | 1% |
 | Qwen3 30B-A3B on the same card, empty chat | no | 36%, too slow |
-| Llama 2 7B in 4 bits on an H100 under llama.cpp, where we assume server software | no | 22% too fast |
+| Llama 2 7B in 4 bits on an H100 under llama.cpp, where we assume server software | no | 3% |
 
 Testers of the same GeForce card disagree by about 20%. On an RTX 5090 with an empty chat, two of them get
 229 and 278 tok/s from Llama 3 8B, and the slower one had the smaller file. The constants sit between them, so a well-tuned PC may
@@ -139,8 +143,9 @@ The processor is unlikely to be all of it: one slow tester's RTX 4090, on the sa
 thing found 61% from closing a chat app that was drawing on the same card (38% when it was idle), 15% from Windows (WSL) to Linux, 5% from a newer llama.cpp and 4% from flash attention.
 On one PC with nothing else on the card, Ubuntu was 5% faster than Windows, with a different program on each side.
 
-4 bits on an H100 are too fast by the same tester's word for a dense model and for both gpt-oss sizes. Its RTX PRO 6000 ran the same
-files without that gap. The PRO 6000 has 4-bit units and the H100 has not, which may be the reason, but no second tester has shown it.
+The cost of widening 4-bit weights on an H100 was set on one result, FastGPU's Qwen3 32B. Two things back it up. A second tester's 70B
+then misses by as much in 4 bits as in 8, where it used to miss by 63% against 13%. And gpt-oss with 16 users is now too slow by the same amount on an
+H100 and on an RTX PRO 6000 (30% and 32% for the 20B, 51% and 48% for the 120B), so one cause can explain both. Before, two errors on the H100 cancelled out.
 
 Neither company says which RTX PRO 6000 it rents. The site lists the Server Edition (1,597 GB/s); the Workstation Edition has 12% more.
 
