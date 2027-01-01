@@ -1,0 +1,194 @@
+[
+ {
+  "ask": "Write a polite email asking my landlord to fix a leaking tap.",
+  "think": "Need polite email.",
+  "answer": "Subject: Request for Repair – Leaking Tap in Kitchen\n\nDear [Landlord’s Name],\n\nI hope you’re well. I’m writing to let you know that the kitchen tap in my unit (Unit [Number]) has started to leak steadily. I’ve tightened it a few times, but the drip continues.\n\nCould we arrange for a repair at your earliest convenience? I’m available most mornings and evenings, but I’m happy to accommodate your schedule.\n\nThank you for your prompt attention to this matter. Please let me know what you need from me or when I should expect a visit.\n\nKind regards,\n\n[Your Full Name]  \n[Apartment/Unit Number]  \n[Phone Number]  \n[Email Address]",
+  "tokens": 158
+ },
+ {
+  "ask": "Why does my Python loop skip items when I remove them from the list?",
+  "think": "Need explain why removing items during iteration causes skipping due to index shift. Provide solution: iterate over copy or reverse, or build new list.",
+  "answer": "When you iterate over a list with a `for`‑loop (or a `while` loop that uses an index) and at the same time delete elements from that list, the list shrinks and the indices of the remaining elements shift left. The iterator or index then moves to the *next* position, which, after the shift, points to the element that was originally two positions ahead of the one you just deleted. In other words, you “skip” the element that slid into the deleted element’s spot.\n\nBelow is a concrete illustration and a few ways to avoid the problem.\n\n---\n\n## 1. Why it happens\n\n```python\n>>> L = [0, 1, 2, 3, 4]\n>>> for i, x in enumerate(L):\n...     if x %",
+  "tokens": 200
+ },
+ {
+  "ask": "Give me a recipe for lentil soup for six people.",
+  "think": "Need recipe.",
+  "answer": "**Hearty Lentil Soup (Serves 6)**  \nA comforting, protein‑rich soup that’s easy to make and full of flavor. Use any brown or green lentils—brown are classic for soup, but green lentils keep their shape nicely.\n\n---\n\n### Ingredients  \n\n| Item | Quantity |\n|------|----------|\n| Olive oil | 2 Tbsp |\n| Unsalted butter | 1 Tbsp (optional, for richer flavor) |\n| Onion (yellow or white), finely chopped | 1 large |\n| Carrots, diced | 2 medium |\n| Celery stalks, diced | 2 |\n| Garlic cloves, minced | 4 |\n| Tomato paste | 1 Tbsp |\n| Dried thyme (fresh or dried) | 1 tsp |\n| Dried rosemary (fresh or dried) | 1 tsp |\n| Bay leaf | 1 |\n",
+  "tokens": 200
+ },
+ {
+  "ask": "Explain how vaccines train the immune system to a ten year old.",
+  "think": "Need simple explanation.",
+  "answer": "**Think of your body like a superhero squad.**  \nEvery time a bad germ (like a virus or bacteria) tries to sneak in, the squad has to be ready to fight it. But if the squad has never seen that particular germ before, it can be slow or confused.\n\nA **vaccine** is like a *practice drill* for the superhero squad. Here’s how it works, step by step:\n\n1. **Tiny “Practice Bugs”**  \n   The vaccine contains a harmless piece of the germ (or a weakened/ killed version). It’s so small and safe that it can’t make you sick, but it looks exactly like the real bad guy.\n\n2. **First Meeting**  \n   When the vaccine enters your body, your immune system sees this practice bug and says, “Hey, we’ve never met this before, but let’s learn how to stop it!”\n\n3. **Training the Helpers",
+  "tokens": 200
+ },
+ {
+  "ask": "Resume un libro sobre la historia de Roma en unas pocas frases.",
+  "think": "We need to summarize a book about Roman history in a few sentences. Provide a concise summary.",
+  "answer": "**Resumen breve de un libro sobre la historia de Roma**\n\nEl libro narra la evolución de la ciudad‑estado de Roma, desde sus míticas fundaciones en el siglo VIII a.C. hasta su declive en el siglo V d.C.  Se abordan los periodos clave: la monarquía y la rebelión que dio paso a la República; la expansión militar y los conflictos internos que transformaron al estado en una potencia global; y, finalmente, la transición de la República a la monarquía imperial bajo Julio César y Augusto.  El texto destaca las figuras emblemáticas (César, Nerón, Constantino) y los cambios políticos, sociales y culturales que definieron a Roma, concluyendo con las causas de su caída y su legado duradero en la civilización occidental.",
+  "tokens": 194
+ },
+ {
+  "ask": "What are the pros and cons of a Roth IRA compared with a traditional one?",
+  "think": "Need to list pros/cons of Roth vs Traditional IRA.",
+  "answer": "**Roth IRA vs. Traditional IRA – A Quick‑Reference Comparison**\n\n| Feature | **Roth IRA** | **Traditional IRA** |\n|---------|--------------|---------------------|\n| **Tax treatment of contributions** | **No deduction now** – contributions are made with after‑tax dollars. | **Deductible now** – contributions may be tax‑free today (subject to income limits and other rules). |\n| **Tax treatment of withdrawals** | **Tax‑free** in retirement (qualified withdrawals). | **Taxable** in retirement (you pay ordinary income tax on the amount withdrawn). |\n| **Qualified withdrawal rules** | 1) Must be 5 years *after* the first contribution **and** 2) the account holder must be 59½, disabled, or use the money for a first‑time home purchase (≤ $10 ",
+  "tokens": 200
+ },
+ {
+  "ask": "Write a short story about a lighthouse keeper who finds a letter.",
+  "think": "Need short story.",
+  "answer": "When the sea first broke its silence on that winter night, the lighthouse on the jagged cliff stood as a stubborn sentinel, its beam slicing the storm’s darkness like a silver sword. Thomas had watched the waves for twelve years, his hands steady on the switch that kept the light alive, and he had learned the sea’s language—its sighs, its roars, its secrets.\n\nThe storm had come in a sweep of wind and rain, the kind that turned the world into a gray blur. Thomas, wrapped in his wool coat, climbed the spiral staircase to check the lantern. The wind rattled the windows, and the waves hammered against the base of the tower with a relentless rhythm. He had been at his post for a long time, and the old man’s eyes had grown heavy, but he felt the duty that had kept him there, as if the lighthouse itself were a part of his heartbeat.\n\nWhen he reached",
+  "tokens": 200
+ },
+ {
+  "ask": "Solve 3x^2 - 12x + 9 = 0 and show each step.",
+  "think": "Quadratic. Use formula. Discriminant: (-12)^2-4*3*9=144-108=36. sqrt=6. Solutions: (12±6)/(6)= (18/6)=3 or (6/6)=1. So x=3 or 1. Show steps.",
+  "answer": "**Problem**\n\nSolve the quadratic equation  \n\n\\[\n3x^{2}-12x+9=0\n\\]\n\nand show every step of the procedure.\n\n---\n\n## Step 1: Identify the coefficients\n\nA quadratic equation is of the form  \n\n\\[\nax^{2}+bx+c=0\n\\]\n\nFor our equation  \n\n\\[\na = 3,\\qquad b = -12,\\qquad c = 9 .\n\\]\n\n---\n\n## Step 2: Compute the discriminant  \n\nThe discriminant \\( \\Delta \\) tells us the nature of the roots:\n\n\\[\n\\Delta = b^{2}-",
+  "tokens": 200
+ },
+ {
+  "ask": "Plan three days in Lisbon with a toddler.",
+  "think": "Need to give itinerary with toddler-friendly activities, transport, meals, breaks.",
+  "answer": "### 3‑Day Lisbon Itinerary for a Toddler (and the whole family)\n\n**Pro tip:** Lisbon is very stroller‑friendly in the historic quarters. Bring a lightweight umbrella (rain can be frequent in the spring) and a small first‑aid kit. Keep a flexible schedule – toddlers thrive on routine, but be ready to pause or change plans if your little one gets tired or cranky.\n\n| Day | Morning | Lunch | Afternoon | Evening |\n|-----|---------|-------|-----------|---------|\n| **Day 1** | • **Alfama – Miradouro Santa Luzia** <br> Start early. Walk the winding streets, let the toddler explore the tile‑covered walls, then sit at the viewpoint for a panoramic photo. <br> • **Lisbon Story Centre** (small interactive displays) – great for a 2",
+  "tokens": 200
+ },
+ {
+  "ask": "How do I write a SQL query for the second highest salary in each department?",
+  "think": "Need explain method: use ranking, subquery with offset, or max where less than max. Provide example.",
+  "answer": "Here’s a quick, practical recipe for pulling the *second‑highest* salary that appears in each department.  \nI’ll show you several ways to do it (so you can pick the one that feels most natural in your environment) and then give a short “real‑world” example with a small `employees` table.\n\n---\n\n## 1. The “classic” approach: a sub‑query that looks for the next highest value\n\n```sql\nSELECT d.department_id,\n       MAX(e.salary) AS second_highest_salary\nFROM   employees e\nJOIN   departments d\n       ON e.department_id = d.department_id\nWHERE  e.salary < (\n           SELECT MAX(salary)\n           FROM   employees\n           WHERE  department_id = e.department_id\n       )\nGROUP BY d.department_id;\n```\n\n### Why it works",
+  "tokens": 200
+ },
+ {
+  "ask": "My dog eats too fast. What can I do?",
+  "think": "Need suggestions: slow feeder bowls, puzzle feeders, spaced meals, training.",
+  "answer": "## Why It’s a Problem\n\nWhen a dog gulps its food, it can lead to:\n\n* **Digestive upset** – gas, bloating, or even gastric torsion (a life‑threatening condition).  \n* **Choking** – food may lodge in the airway.  \n* **Poor nutrient absorption** – if the food moves too fast through the gut.  \n* **Weight‑related issues** – faster eating can cause a dog to overeat.\n\nKnowing how to slow the pace can improve your pup’s health and give you a little more peace of mind.\n\n---\n\n## 1. Feed from a **Slow‑Feeder Bowl**\n\n| Type | How It Works | Pros | Cons | Tips |\n|------|--------------|------|------|------|\n| **Spiral or “maze” bowl** | Food is trapped in grooves, forcing",
+  "tokens": 200
+ },
+ {
+  "ask": "Erkläre mir den Unterschied zwischen Miete und Pacht.",
+  "think": "Need explain difference.",
+  "answer": "**Miete vs. Pacht – ein kurzer Überblick**\n\n| Merkmal | Miete | Pacht |\n|---------|-------|-------|\n| **Art des Nutzungsobjekts** | In der Regel bewegliches Gut (z. B. Möbel, Maschinen) oder unbewegliches Gut (z. B. Gebäude, Wohnraum). | Immer unbewegliches Gut, meist landwirtschaftliches Flächenstück, aber auch Gebäude, Flächen zur Vermietung von Produktionsstätten, Industrieanlagen etc. |\n| **Zweck der Nutzung** | Der Mieter nutzt das Gut ausschließlich zu seinem privaten oder gewerblichen Zweck. | Der Pächter nutzt das Gut zur Produktion bzw. Erwirtschaftung von Erträgen (z. B. Ernte, Fischerei, Holzproduktion). |\n| **Vertragliche Grundlage** | Mietvertrag (nach BGB §§ 535–580a",
+  "tokens": 200
+ },
+ {
+  "ask": "Compare the causes of the First and the Second World War.",
+  "think": "Need to compare causes: primary, economic, political, etc. Provide structured answer.",
+  "answer": "### Comparative Overview: Causes of World I vs. World II\n\n| Category | World I (1914‑1918) | World II (1939‑1945) |\n|----------|---------------------|----------------------|\n| **Main Immediate Trigger** | Assassination of Archduke Franz Ferdinand of Austria‑Hungary (6 June 1914). | Germany’s invasion of Poland (1 Sep 1939). |\n| **Underlying Nationalist Ambitions** | • *Empires & “Great Power” rivalry*: Germany, Austria‑Hungary, France, Britain, Russia all vied for imperial dominance.<br>• *Regional nationalism*: Slavic peoples sought independence from the Austro‑Hungarian and Ottoman empires. | • *Revanchism*: Germany sought to overturn the Treaty of Versailles and regain lost",
+  "tokens": 200
+ },
+ {
+  "ask": "Write a React component with a button that counts clicks.",
+  "think": "Need to provide code.",
+  "answer": "Below is a tiny, self‑contained React component that renders a button and keeps track of how many times it has been clicked.\n\n```tsx\n// ClickCounter.tsx\nimport React, { useState } from 'react';\n\ninterface ClickCounterProps {\n  /** Optional label for the button (default: \"Click me\") */\n  label?: string;\n}\n\n/**\n * ClickCounter\n *\n * Renders a button that, when pressed, increments a counter.\n * The current count is shown next to the button.\n */\nexport const ClickCounter: React.FC<ClickCounterProps> = ({ label = 'Click me' }) => {\n  // `count` holds the number of button clicks\n  const [count, setCount] = useState(0);\n\n  const handleClick = () => {\n    setCount(prev => prev + 1);\n  };\n\n  return (\n    <div style={{ display: 'inline-flex",
+  "tokens": 200
+ },
+ {
+  "ask": "What should I ask in a second interview for a nursing job?",
+  "think": "Need list of questions.",
+  "answer": "Here’s a quick cheat‑sheet of questions that will help you get the full picture before you accept the offer.  \nPick the ones that feel most relevant to you, and mix in a couple that feel “just‑to‑be‑sure‑about‑the‑culture”‑type to keep the vibe natural.\n\n---\n\n## 1. Role‑Specific Questions  \n*(to confirm day‑to‑day duties and expectations)*\n\n| Question | Why it matters |\n|----------|----------------|\n| *“Can you walk me through a typical shift for this position?”* | Clarifies scope of practice and workflow. |\n| *“What are the most common complications or issues you see on this unit?”* | Reveals clinical focus and readiness for high‑acuity work. |\n| *“What documentation tools/EMR does the unit use, and how often are you required to complete charting?”* | Checks",
+  "tokens": 200
+ },
+ {
+  "ask": "Suggest stretches for lower back pain after sitting all day.",
+  "think": "Need to provide stretches.",
+  "answer": "Here’s a short, gentle routine you can do at your desk or right after you finish your workday.  \nThe goal is to mobilize the lumbar spine, stretch the hamstrings and hip flexors (which often tighten when you’re sitting), and loosen the muscles that pull the pelvis forward.\n\n> **Tip:**  \n> *Breathe deeply*—inhale for 3–4 seconds, exhale for the same time.  \n> *Never force a stretch* into pain.  \n> *Perform each movement 3–5 times*, holding the stretch for 20–30 seconds when instructed.  \n\n---\n\n## 1. Seated Cat‑Cow (Spinal Flexion/Extension)\n\n| Step | Action |\n|------|--------|\n| 1 | Sit tall on the edge of your chair with feet flat. |\n| 2 | Place hands on knees. |\n| 3 | Inhale",
+  "tokens": 200
+ },
+ {
+  "ask": "Translate this to French: The meeting was moved to Thursday because the room is taken.",
+  "think": "We translate. \"La réunion a été déplacée à jeudi parce que la salle est prise.\"",
+  "answer": "La réunion a été déplacée à jeudi parce que la salle est prise.",
+  "tokens": 44
+ },
+ {
+  "ask": "How does a transformer step voltage down?",
+  "think": "Explain transformer action, Faraday, mutual inductance, turns ratio, voltage proportional to turns, energy transfer, etc.",
+  "answer": "### Short answer  \nA transformer steps the voltage down by having **fewer turns of wire in its secondary coil than in its primary coil**.  \nBecause the induced voltage in a coil is proportional to the number of turns that see the changing magnetic flux, the secondary voltage is reduced in proportion to the turns ratio:\n\n\\[\n\\boxed{\\displaystyle \\frac{V_{\\text{secondary}}}{V_{\\text{primary}}}= \\frac{N_{\\text{secondary}}}{N_{\\text{primary}}}}\n\\]\n\n---\n\n## 1. The physical principle – Faraday’s law  \n\nWhen a coil of wire is exposed to a changing magnetic flux \\(\\Phi(t)\\), an electromotive force (EMF) is induced in the coil:\n\n\\[\n\\mathcal{E} = -N\\,\\frac{d",
+  "tokens": 200
+ },
+ {
+  "ask": "Give me ten names for a small bakery that only sells bread.",
+  "think": "We need ten bakery names, small, selling only bread. Provide catchy names.",
+  "answer": "Here are ten cozy‑sounding bakery names that emphasize that you’re all about bread:\n\n1. **The Daily Loaf**  \n2. **Bread & Butter Cottage**  \n3. **Crust & Crumb Bakery**  \n4. **Golden Grain Breadhouse**  \n5. **Simply Bread Kitchen**  \n6. **Loaf & Rise**  \n7. **Baked By‑Nature**  \n8. **The Kneaded Nook**  \n9. **Sourdough Sanctuary**  \n10. **Whole‑Wheat Whimsy**",
+  "tokens": 139
+ },
+ {
+  "ask": "What does the second amendment say and how have courts read it?",
+  "think": "Need to explain text and jurisprudence.",
+  "answer": "### The Text of the Second Amendment\n\n> **“A well‑regulated Militia, being necessary to the security of a free State, the right of the people to keep and bear Arms shall not be infringed.”**  \n> *(United States Constitution, Amendment II, adopted 1791)*\n\nIt contains two clauses:\n\n| Clause | Key language | Traditional focus |\n|--------|--------------|-------------------|\n| **Prefatory clause** | “A well‑regulated Militia, being necessary to the security of a free State …” | Whether the Amendment applies only to militia activity, or to “the people” in general. |\n| **Operative clause** | “the right of the people to keep and bear Arms shall not be infringed.” | Whether the right is **individual** or **collective**, whether it covers all arms or only “dangerous and unusual” weapons, and",
+  "tokens": 200
+ },
+ {
+  "ask": "Help me write a toast for my sister's wedding.",
+  "think": "Need heartfelt toast.",
+  "answer": "Ladies and Gentlemen,\n\nIf I could have just a moment of your time—no, not even a moment, a breath—I'll share a few thoughts about a woman whose name means “sister” in the language of her heart and whose story has become a chapter of love that we all get to read.\n\nI’ve known her since we were toddlers, trading secrets under our blankets and drawing the same stick‑figure families on paper. From that first memory, one truth has always stood out: she has an uncanny talent for making everything feel possible. Whether it was a scraped knee, a broken toy, or a scraped heart, she’d find a way to fix it—with a bandage, a joke, or a hug that was bigger than the problem.\n\nAnd then, as the years passed, we watched her become a woman of strength and grace. She learned that the best kind of courage is not the bravest roar,",
+  "tokens": 200
+ },
+ {
+  "ask": "How do I set up a cron job that backs up a folder every night?",
+  "think": "Need explain cron syntax, backup command, example using rsync, cron file.",
+  "answer": "Below is a step‑by‑step guide that will leave you with a working nightly backup of a directory.  \nFeel free to copy‑paste the snippets into your terminal or text editor – just tweak the paths to fit your setup.\n\n---\n\n## 1. Decide what you want to backup\n\n| Variable | Meaning | Example |\n|----------|---------|---------|\n| `SOURCE` | The directory you want to preserve | `/home/user/Documents` |\n| `BACKUP` | The directory where the backups will live | `/mnt/backup/` |\n| `TIMESTAMP` | A human‑readable time stamp for each run | `$(date +%F-%H%M)` |\n\n> **Tip** – If you only need to copy the files once a day and the directory is small, `rsync` is a good choice.  \n> If",
+  "tokens": 200
+ },
+ {
+  "ask": "Why is the sky red at sunset?",
+  "think": "Need to explain scattering, Rayleigh, Mie, longer path, etc.",
+  "answer": "The redness of the sunset is a beautiful consequence of the way the Sun’s light interacts with the Earth’s atmosphere. Let’s walk through the physics step by step, then put it all together in an intuitive picture.\n\n---\n\n## 1. The Sun’s Light Spectrum\n\nSunlight is essentially a “black‑body” spectrum at about 5 800 K.  \nIt contains every color from deep violet (≈ 400 nm) to deep red (≈ 700 nm), and the spectrum is roughly **continuous** and **balanced**—the Sun emits about the same energy per wavelength across the visible range (with a slight excess in the green–yellow part).\n\nWhen sunlight reaches us, we don’t see the Sun as a white dot in the sky; we see a mixture of colors. The color we perceive depends on how those wavelengths are altered while",
+  "tokens": 200
+ },
+ {
+  "ask": "Explain the offside rule in football.",
+  "think": "Need to explain the offside rule.",
+  "answer": "## The Offside Rule (in Association Football)\n\n### 1. Purpose  \nThe offside rule is designed to:\n\n- **Prevent “goal‑hanging”**: players from staying near the opponent’s goal waiting for a pass.\n- **Encourage teamwork and tactical play**: attackers must work with midfielders and defenders rather than simply waiting for a long pass.\n\n### 2. Basic Definition  \nA player is **offside** when, at the instant the ball is played by a teammate, he is:\n\n1. In the opponent’s half **and**\n2. Ahead of both the ball and the **second‑last opponent** (usually the last defender, because the goalkeeper is normally the last).\n\nIf the player is in the same or the attacking half, but **behind the ball** or the second‑last opponent, he is **not** offside.\n\n### 3. Key Points",
+  "tokens": 200
+ },
+ {
+  "ask": "I feel anxious before presentations. How can I calm down?",
+  "think": "Need empathetic advice.",
+  "answer": "I’m really glad you reached out about this—anxiety before a presentation is something almost everyone feels at some point, and it can be tackled with a few practical steps. Here’s a short, step‑by‑step plan you can try before your next talk, and some habits you can build into your routine to make the feeling less intense over time.\n\n---\n\n## 1. **Preparation (the groundwork that lowers stress)**  \n\n| What to Do | Why it Helps |\n|-----------|--------------|\n| **Know the material inside out** | Confidence comes from mastery. The more you can anticipate the content, the less room there is for “what if” thoughts. |\n| **Rehearse in the actual space (if possible)** | Familiarity with the room, the microphone, the screen, even the coffee table, reduces surprises. |\n| **Plan for the unexpected** | Write down a quick “Plan B",
+  "tokens": 200
+ },
+ {
+  "ask": "What is the difference between a virus and a bacterium?",
+  "think": "Need explain difference: viruses need host, can't replicate, genetic material, size, etc.",
+  "answer": "**Viruses vs. Bacteria – the big differences at a glance**\n\n| Feature | Virus | Bacterium |\n|---------|-------|-----------|\n| **Basic nature** | A non‑living infectious agent (genetic material + protein coat). | A living, single‑cell organism (prokaryote). |\n| **Cellular structure** | No cellular machinery; only nucleic acid (DNA or RNA) wrapped in a protein shell (capsid); sometimes a lipid envelope. | Has a cell membrane (or cell wall), cytoplasm, ribosomes, plasmids, etc. |\n| **Replication** | Must infect a host cell and hijack its machinery to produce new virions. | Self‑replicates autonomously (binary fission). |\n| **Size** | ~20–300 nm (tiny – often ",
+  "tokens": 200
+ },
+ {
+  "ask": "Write a limerick about a cat who hates Mondays.",
+  "think": "Need a limerick.",
+  "answer": "There once was a cat named Dean,  \nWhose Mondays were always a bane.  \nHe’d hiss and he’d flee,  \nFrom the clock’s loud “be‑be‑be,”  \nTill the week finally turned to a dream.",
+  "tokens": 65
+ },
+ {
+  "ask": "How do I train for a 10K run in eight weeks?",
+  "think": "Need to give 8-week plan, progression, key workouts, recovery.",
+  "answer": "Below is a **ready‑to‑use, 8‑week 10 K training program** that works for most beginner‑to‑intermediate runners (roughly 30–45 min 5K pace).  \nIt assumes you can already run 1–2 mi comfortably. If you’re starting from zero, add a week of easy miles before week 1.\n\n| Day | Workout | Details | Why it matters |\n|-----|---------|---------|----------------|\n| **Mon** | *Rest / Cross‑train* | 20–30 min cycling, swimming, or yoga | Recovery, injury prevention |\n| **Tue** | *Tempo* | 20‑30 min steady pace (comfortably hard, ~10‑15 s/mi slower than race pace) | Builds lactate threshold |\n| **Wed** |",
+  "tokens": 200
+ },
+ {
+  "ask": "Explain supply and demand with coffee as the example.",
+  "think": "We need to explain supply and demand using coffee. Provide explanation, perhaps include price changes, curves.",
+  "answer": "### Supply and Demand for Coffee – A Simple, Everyday Example\n\n| **Concept** | **What It Means** | **Coffee Illustration** |\n|-------------|-------------------|--------------------------|\n| **Demand** | The amount of a product consumers *want* to buy at each possible price. | The number of cups of coffee people are willing to buy each morning. |\n| **Supply** | The amount of a product producers are willing to make and sell at each possible price. | The number of coffee cups that coffee shops can produce (or coffee beans farmers can grow) at each price. |\n| **Equilibrium** | The point where demand equals supply. The price at which the quantity people want equals the quantity producers can deliver. | The “market price” of a latte that matches how many customers are buying it and how many cafés can",
+  "tokens": 200
+ },
+ {
+  "ask": "What is a good way to compress JSON in a Rust program?",
+  "think": "Need to give answer.",
+  "answer": "## TL;DR\n\n* **Use a binary JSON format** (e.g., `MessagePack`, `BSON`, `CBOR`, or `serde_json::to_vec()` with a custom compressor).\n* **Serialize to bytes first** – `serde_json::to_vec()` gives you a `Vec<u8>` that is already a compact binary representation.\n* If you need even more compression, pipe the bytes through a fast lossless compressor such as **zstd** or **lz4**.\n* In most Rust programs the most idiomatic and high‑performance way is:\n\n```rust\nuse serde::{Deserialize, Serialize};\nuse serde_json::{Deserializer, Serializer};\nuse zstd::stream::Encoder as ZstdEncoder;\n\n#[derive(Serialize, Deserialize)]\nstruct MyData { /* ... */ }\n\nfn serialize_and_compress(data: &MyData) -> Vec<u8> {\n    // 1. JSON",
+  "tokens": 200
+ },
+ {
+  "ask": "Which houseplants survive in a dark flat?",
+  "think": "Need list of dark-tolerant houseplants.",
+  "answer": "If you’re living in a flat that never gets much sun (think north‑facing windows or rooms that stay dim all day), you still have a good range of houseplants that will thrive on low light.  Below are the most reliable choices, grouped by how “dark‑tolerant” they truly are, plus a quick‑reference guide to their care needs.\n\n| Plant | Light (best–worst) | Water | Humidity | Other tips |\n|-------|-------------------|-------|----------|------------|\n| **Snake plant (Sansevieria)** | Low to medium | **Water sparingly** – only when soil is dry (2–3 weeks). | Any | Tolerant of neglect.  Works well in a corner. |\n| **ZZ plant (Zamioculcas zamiifolia)** | Low to bright | Keep soil moist, but",
+  "tokens": 200
+ },
+ {
+  "ask": "Proofread this: Their going to they're house over there tomorow.",
+  "think": "Need correct sentence. Probably: \"They're going to their house over there tomorrow.\"",
+  "answer": "They’re going to their house over there tomorrow.",
+  "tokens": 36
+ }
+]
