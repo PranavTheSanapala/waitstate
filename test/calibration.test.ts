@@ -22,7 +22,7 @@ describe('1 to 64 users on one H100', () => {
     expect(miss(predictedBatchMs(p), p.ms)).toBeLessThan(0.05)
   })
 
-  // Real users pick overlapping experts, so the middle of the range reads less than assumed.
+  // Nobody has counted its experts, so its users still pick at random and we are too slow in the middle.
   it.each(single.filter((p) => p.model.moe))('$model.name with $users users, roughly', (p) => {
     expect(miss(predictedBatchMs(p), p.ms)).toBeLessThan(0.3)
   })
@@ -66,13 +66,14 @@ describe('vLLM on rented servers', () => {
     // gpt-oss on an H100 stays 12% too fast, with the cost of widening its weights counted.
     expect(miss(ratio(p), 1)).toBeLessThan(p.quant === 'fp4' && !onPro(p) ? 0.11 : 0.09)
   })
-  it.each(experts.filter((p) => p.users > 1))(`${name}, roughly`, (p) => {
-    // Popular experts are shared more than we assume, so we are too slow.
-    expect(miss(ratio(p), 1)).toBeLessThan(0.52)
+  it.each(experts.filter((p) => p.users > 1))(`${name}, with the experts we counted`, (p) => {
+    // Up to 51% too slow while picks were taken to be random. Nothing was fitted to these speeds.
+    expect(ratio(p)).toBeLessThan(1)
+    expect(ratio(p)).toBeGreaterThan(0.81)
   })
 
   // The point of sharing experts is missed by as much on a chip with 4-bit units as on one without.
-  it('is as slow for 16 users of gpt-oss on an H100 as on an RTX PRO 6000', () => {
+  it('misses by as much for 16 users of gpt-oss on an H100 as on an RTX PRO 6000', () => {
     for (const id of ['gpt-oss-20b', 'gpt-oss-120b']) {
       const [h100, pro] = ['h100', 'rtxpro6000'].map((gpu) => ratio(experts.find((p) => p.users > 1 && p.model.id === id && p.hardware.id === gpu)!))
       expect(Math.abs(h100! - pro!)).toBeLessThan(0.05)

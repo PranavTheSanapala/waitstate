@@ -1,4 +1,5 @@
 import { computePrecision, isDesktop, type HardwareSpec, type Precision } from './hardware'
+import { shareOfExperts } from './experts'
 import type { ModelSpec } from './models'
 
 /**
@@ -143,14 +144,13 @@ export const kvBytesPerToken = (m: ModelSpec): number => 2 * m.layers * m.kvHead
 /**
  * Parameters read from memory in one step. A dense model reads all of them once,
  * however many users share the step. A mixture of experts reads the experts that
- * at least one user picked, assuming users pick independently and evenly.
+ * at least one user picked: see experts.ts for how many that is.
  */
 export function paramsRead(m: ModelSpec, users: number): number {
   if (!m.moe) return m.activeParams
-  const share = m.moe.perToken / m.moe.experts
-  const expertParams = (m.totalParams - m.activeParams) / (1 - share)
+  const expertParams = (m.totalParams - m.activeParams) / (1 - m.moe.perToken / m.moe.experts)
   const shared = m.totalParams - expertParams
-  return shared + expertParams * (1 - (1 - share) ** users)
+  return shared + expertParams * shareOfExperts(m.moe, users)
 }
 
 /**

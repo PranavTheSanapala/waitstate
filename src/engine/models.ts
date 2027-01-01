@@ -1,3 +1,5 @@
+import { EXPERT_COUNTS, type Experts } from './experts'
+
 /** Everything the decode model needs to know about a language model. */
 export interface ModelSpec {
   id: string
@@ -18,8 +20,8 @@ export interface ModelSpec {
   heads: number
   kvHeads: number
   headDim: number
-  /** Mixture of experts: how many experts a layer has, and how many a token uses. */
-  moe?: { experts: number; perToken: number }
+  /** Mixture of experts: how many experts a layer has, how many a token uses, and how alike users pick. */
+  moe?: Experts
 }
 
 const B = 1e9
@@ -27,7 +29,7 @@ const B = 1e9
 export const MODELS: readonly ModelSpec[] = [
   { id: '8b', name: 'Llama 3.1 8B', totalParams: 8.03 * B, activeParams: 8.03 * B, tableParams: 128256 * 4096, layers: 32, heads: 32, kvHeads: 8, headDim: 128 },
   { id: '14b', name: 'Qwen3 14B', totalParams: 14.8 * B, activeParams: 14.8 * B, tableParams: 151936 * 5120, layers: 40, heads: 40, kvHeads: 8, headDim: 128 },
-  { id: '30b-a3b', name: 'Qwen3 30B-A3B (MoE)', totalParams: 30.5 * B, activeParams: 3.3 * B, tableParams: 151936 * 2048, layers: 48, heads: 32, kvHeads: 4, headDim: 128, moe: { experts: 128, perToken: 8 } },
+  { id: '30b-a3b', name: 'Qwen3 30B-A3B (MoE)', totalParams: 30.5 * B, activeParams: 3.3 * B, tableParams: 151936 * 2048, layers: 48, heads: 32, kvHeads: 4, headDim: 128, moe: { experts: 128, perToken: 8, evenness: EXPERT_COUNTS.qwen3.evenness } },
   { id: '32b', name: 'Qwen3 32B', totalParams: 32.8 * B, activeParams: 32.8 * B, tableParams: 151936 * 5120, layers: 64, heads: 64, kvHeads: 8, headDim: 128 },
   { id: '70b', name: 'Llama 3.1 70B', totalParams: 70.6 * B, activeParams: 70.6 * B, tableParams: 128256 * 8192, layers: 80, heads: 64, kvHeads: 8, headDim: 128 },
   { id: '405b', name: 'Llama 3.1 405B', totalParams: 405.9 * B, activeParams: 405.9 * B, tableParams: 128256 * 16384, layers: 126, heads: 128, kvHeads: 8, headDim: 128 },

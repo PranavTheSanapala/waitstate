@@ -1,4 +1,5 @@
 import { COMPUTE_EFFICIENCY, estimateDecode, flopsPerToken, type FOUR_BIT_BYTES } from './decode'
+import { EXPERT_COUNTS } from './experts'
 import { findHardware, type HardwareSpec, type Precision } from './hardware'
 import { findModel, type ModelSpec } from './models'
 
@@ -23,6 +24,8 @@ export const RTX5090_OS_SOURCE = 'https://github.com/ggml-org/llama.cpp/issues/2
 export const SPHERON_SOURCE = 'https://github.com/spheronai/gpu-benchmarks/blob/main/data/catalog.csv'
 export const RED_HAT_SOURCE = 'https://arxiv.org/abs/2411.02355'
 export const FASTGPU_RAW_SOURCE = 'https://github.com/founden-bot/llm-serving-gpu-benchmarks/blob/main/raw/RTX-PRO-6000.jsonl'
+/** Sends `vllm bench serve --dataset-name random`: 1,024 random tokens, and 512 back whatever they say. */
+export const FASTGPU_SCRIPT = 'https://github.com/founden-bot/llm-serving-gpu-benchmarks/blob/main/time_serving.py'
 export const FASTGPU_SOURCE =
   'https://github.com/founden-bot/fastgpu-cloud-gpu-prices/blob/main/benchmarks/2026-12-26-llm-serving-gpu-benchmarks.csv'
 
@@ -54,23 +57,27 @@ const QWEN35_27B: ModelSpec = {
 }
 /** Its config gives the same shape as Qwen3.5 27B. */
 const QWEN38_27B: ModelSpec = { ...QWEN35_27B, id: 'qwen38-27b', name: 'Qwen3.8 27B' }
+/** Nobody has counted its experts, so its users pick evenly here, which makes us too slow. */
 const OLMOE: ModelSpec = {
   id: 'olmoe', name: 'OLMoE 1B-7B (MoE)', totalParams: 6.92e9, activeParams: 1.28e9,
   layers: 16, heads: 16, kvHeads: 16, headDim: 128, moe: { experts: 64, perToken: 8 },
 }
 
-/** gpt-oss from its config: experts of 3 x 2880 x 2880 weights in MXFP4, all the rest in 16 bits. */
-const gptOss = (name: string, layers: number, experts: number): ModelSpec => {
+/**
+ * gpt-oss from its config: experts of 3 x 2880 x 2880 weights in MXFP4, all the rest in 16 bits.
+ * FastGPU's script sends random words, so its users share experts as counted for those.
+ */
+const gptOss = (name: string, layers: number, experts: number, evenness: number): ModelSpec => {
   const tableParams = 201088 * 2880
   const wideParams = layers * 2 * (4096 + 512) * 2880
   const picked = (n: number) => 2 * tableParams + wideParams + layers * n * 3 * 2880 * 2880
   return {
     id: name, name: `${name} (MoE)`, totalParams: picked(experts), activeParams: picked(4), tableParams, wideParams,
-    layers, heads: 64, kvHeads: 8, headDim: 64, moe: { experts, perToken: 4 },
+    layers, heads: 64, kvHeads: 8, headDim: 64, moe: { experts, perToken: 4, evenness },
   }
 }
-export const GPT_OSS_20B = gptOss('gpt-oss-20b', 24, 32)
-export const GPT_OSS_120B = gptOss('gpt-oss-120b', 36, 128)
+export const GPT_OSS_20B = gptOss('gpt-oss-20b', 24, 32, EXPERT_COUNTS.gptOss20bRandom.evenness)
+export const GPT_OSS_120B = gptOss('gpt-oss-120b', 36, 128, EXPERT_COUNTS.gptOss120bRandom.evenness)
 /** Like Qwen3.5 27B, most of its layers keep no cache. Active weights: all but 248 of 256 experts a layer. */
 const QWEN36_MOE: ModelSpec = {
   id: 'qwen36-35b-a3b', name: 'Qwen3.6 35B-A3B (MoE)', totalParams: 35e9, activeParams: 35e9 - 40 * 248 * 3 * 2048 * 512,

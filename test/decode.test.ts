@@ -81,7 +81,9 @@ describe('speed', () => {
     const moe = findModel('30b-a3b')!
     expect(paramsRead(moe, 1)).toBeCloseTo(moe.activeParams, -3)
     expect(paramsRead(moe, 32)).toBeGreaterThan(paramsRead(moe, 1) * 5)
-    expect(paramsRead(moe, 100_000)).toBeCloseTo(moe.totalParams, -3)
+    // The least popular experts are picked last, so it gets close to all of them without an exact end.
+    expect(paramsRead(moe, 100_000) / moe.totalParams).toBeGreaterThan(0.999)
+    expect(paramsRead(moe, 100_000)).toBeLessThanOrEqual(moe.totalParams)
   })
 })
 
