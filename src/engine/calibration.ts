@@ -1,4 +1,4 @@
-import { COMPUTE_EFFICIENCY, estimateDecode, flopsPerToken, type FOUR_BIT_BYTES } from './decode'
+import { type CardSharing, COMPUTE_EFFICIENCY, estimateDecode, flopsPerToken, type FOUR_BIT_BYTES } from './decode'
 import { EXPERT_COUNTS } from './experts'
 import { findHardware, type HardwareSpec, type Precision } from './hardware'
 import { findModel, type ModelSpec } from './models'
@@ -21,6 +21,10 @@ export const RTX5090_SOURCE = 'https://www.hardware-corner.net/en/rtx-5090-llm-b
 export const RTX4090_2025_SOURCE = 'https://www.hardware-corner.net/rtx-4090-llm-benchmarks/'
 export const GEFORCE_2026_SOURCE = 'https://computingforgeeks.com/rtx-3090-vs-5090-for-local-ai/'
 export const RTX5090_OS_SOURCE = 'https://github.com/ggml-org/llama.cpp/issues/28196'
+/** Two RTX 3090s under llama.cpp, one against two cards and both ways of sharing. */
+export const TWO_3090_SOURCE = 'https://computingforgeeks.com/build-dual-rtx-3090-llm/'
+export const TWO_3090_LONG_SOURCE = 'https://computingforgeeks.com/dual-gpu-llm-build-pcie-power/'
+export const TENSOR_SPLIT_SOURCE = 'https://github.com/ikawrakow/ik_llama.cpp/discussions/1247'
 export const SPHERON_SOURCE = 'https://github.com/spheronai/gpu-benchmarks/blob/main/data/catalog.csv'
 export const RED_HAT_SOURCE = 'https://arxiv.org/abs/2411.02355'
 export const FASTGPU_RAW_SOURCE = 'https://github.com/founden-bot/llm-serving-gpu-benchmarks/blob/main/raw/RTX-PRO-6000.jsonl'
@@ -335,3 +339,39 @@ export const MEASURED_LLAMA_CPP: readonly LlamaCppPoint[] = [
 
 export const predictedLlamaCpp = ({ model, quant, hardware, context, bytesPerParam }: LlamaCppPoint): number =>
   estimateDecode({ model, quant, hardware, units: 1, users: 1, context, bytesPerParam }).tokensPerSecondPerUser
+
+export interface SharedCardsPoint extends LlamaCppPoint {
+  units: number
+  sharing: CardSharing
+}
+
+const cards = (sharing: CardSharing, units: number, points: LlamaCppPoint[]): SharedCardsPoint[] =>
+  points.map((p) => ({ ...p, sharing, units }))
+
+const LLAMA_70B = findModel('70b')!
+
+/**
+ * One user on several GeForce cards, none of it used for tuning. Left out of the last source: its 8B
+ * in long chats on two cards, which fell to 27 tokens per second just before it ran out of memory.
+ */
+export const MEASURED_SHARED_CARDS: readonly SharedCardsPoint[] = [
+  // 2024, answers of 1,024 tokens. The software is old, but the same table has one card of each kind.
+  ...[[2, 53.27, 122.56], [4, 52.69, 117.61], [8, 52.12, 116.13]].flatMap(([n, wide, packed]) => cards('turns', n!, [
+    ...llama(LLAMA3_8B, 'fp16', RTX_4090, RTX4090_SOURCE, { 512: wide! }),
+    ...llama(LLAMA3_8B, 'fp4', RTX_4090, RTX4090_SOURCE, { 512: packed! }),
+  ])),
+  ...cards('turns', 2, llama(LLAMA_70B, 'fp4', RTX_4090, RTX4090_SOURCE, { 512: 19.06 })),
+  ...cards('turns', 2, llama(LLAMA_70B, 'fp4', RTX_3090, RTX4090_SOURCE, { 512: 16.29 })),
+  // October 2026, llama.cpp b11741, cards held to 290 W.
+  ...cards('turns', 2, llama(LLAMA_70B, 'fp4', RTX_3090, TWO_3090_LONG_SOURCE, { 64: 19.5, 8256: 18.3 }, file(39.59, LLAMA_70B))),
+  ...cards('together', 2, llama(LLAMA_70B, 'fp4', RTX_3090, TWO_3090_LONG_SOURCE, { 64: 31.9, 8256: 29.9 }, file(39.59, LLAMA_70B))),
+  ...cards('together', 2, llama(QWEN3_32B, 'fp4', RTX_3090, TWO_3090_SOURCE, { 64: 59.8 }, file(18.4, QWEN3_32B))),
+  // February 2026, a second tester, on a much earlier version.
+  ...cards('together', 2, llama(LLAMA3_8B, 'fp4', RTX_3090, TENSOR_SPLIT_SOURCE, { 64: 129.08 }, Q4_0)),
+  ...cards('together', 2, llama(LLAMA_70B, 'fp4', RTX_3090, TENSOR_SPLIT_SOURCE, { 64: 27.67 }, Q4_0)),
+  ...cards('together', 4, llama(LLAMA_70B, 'fp4', RTX_3090, TENSOR_SPLIT_SOURCE, { 64: 47.95, 8256: 44.01, 32832: 40.15 }, Q4_0)),
+  ...cards('together', 4, llama(GPT_OSS_120B, 'fp4', RTX_3090, TENSOR_SPLIT_SOURCE, { 64: 122.89, 8256: 109.76, 32832: 109.93 }, file(59.02, GPT_OSS_120B))),
+]
+
+export const predictedSharedCards = ({ model, quant, hardware, units, sharing, context, bytesPerParam }: SharedCardsPoint): number =>
+  estimateDecode({ model, quant, hardware, units, sharing, users: 1, context, bytesPerParam }).tokensPerSecondPerUser

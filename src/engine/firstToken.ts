@@ -1,5 +1,5 @@
 import {
-  COMPUTE_EFFICIENCY, estimateDecode, flopsPerToken, kvBytesPerToken, weightTraffic, type Workload,
+  COMPUTE_EFFICIENCY, estimateDecode, flopsPerToken, kvBytesPerToken, takesTurns, weightTraffic, type Workload,
 } from './decode'
 import { computePrecision, isDesktop, type HardwareSpec } from './hardware'
 import type { ModelSpec } from './models'
@@ -35,6 +35,28 @@ const MAC: PromptCost = { weights: 1.5, attention: 2 }
  */
 export const REQUEST_SECONDS = 8e-3
 
+/** llama.cpp reads a prompt in pieces of this many tokens. */
+const PIECE = 512
+/** Two cards working together read a prompt 1.32 times as fast as one, with a 32B and with a 70B. One tester. */
+export const TOGETHER_PROMPT_GAIN = 1.32
+/**
+ * Share of the ideal gain that cards taking turns reach on a prompt. One tester's RTX 4090s get
+ * 0.7 to 0.8 of it and the same tester's 3090s 0.1 to 0.4, so this lies between them.
+ */
+export const TURNS_PROMPT_SHARE = 0.6
+
+/**
+ * How much faster several cards at home read a prompt than one. Cards taking turns gain here,
+ * though not when writing: while the second works on one piece, the first starts on the next.
+ * More than two cards working together have no usable test, so they get no more than two do.
+ */
+export function promptGain(w: Pick<Workload, 'hardware' | 'units' | 'sharing'>, tokens: number): number {
+  if (w.units === 1) return 1
+  if (!takesTurns(w)) return TOGETHER_PROMPT_GAIN
+  const pieces = Math.ceil(tokens / PIECE)
+  return 1 + TURNS_PROMPT_SHARE * ((pieces * w.units) / (pieces + w.units - 1) - 1)
+}
+
 export function promptCost(hw: HardwareSpec, model: ModelSpec, fourBit: boolean): PromptCost {
   if (!isDesktop(hw)) return fourBit ? { weights: 1 / FOUR_BIT_PROMPT_EFFICIENCY, attention: 1 / FOUR_BIT_PROMPT_EFFICIENCY } : SERVER
   if (hw.memoryKind === 'unified') return MAC
@@ -42,14 +64,15 @@ export function promptCost(hw: HardwareSpec, model: ModelSpec, fourBit: boolean)
 }
 
 /** Time to calculate `tokens` more tokens of a chat that already holds `before`. */
-export function promptSeconds(w: Pick<Workload, 'model' | 'hardware' | 'quant' | 'units' | 'format'>, tokens: number, before = 0): number {
+export function promptSeconds(w: Pick<Workload, 'model' | 'hardware' | 'quant' | 'units' | 'format' | 'sharing'>, tokens: number, before = 0): number {
   const { model, hardware: hw } = w
   // llama.cpp calculates in 16 bits whatever the file holds, and so does any AWQ model.
   const precision = isDesktop(hw) || (w.quant === 'fp4' && w.format === 'awq') ? 'fp16' : computePrecision(hw, w.quant)
   const cost = promptCost(hw, model, precision === 'fp4')
   const weights = flopsPerToken(model, 0)
   const attention = flopsPerToken(model, before + tokens / 2) - weights
-  return (tokens * (weights * cost.weights + attention * cost.attention)) / (hw.flops[precision]! * hw.chipsPerUnit * w.units)
+  const chips = isDesktop(hw) ? promptGain(w, tokens) : hw.chipsPerUnit * w.units
+  return (tokens * (weights * cost.weights + attention * cost.attention)) / (hw.flops[precision]! * chips)
 }
 
 /**
@@ -63,7 +86,7 @@ export function firstTokenSeconds(w: Workload): number {
   // A prompt needs nearly all experts of a mixture, where one new token needs a few.
   const pipeline = hw.sharding === 'pipeline'
   const read = weightTraffic(w, context + others).read + (pipeline ? 0 : others * kvBytesPerToken(model) * context)
-  const memory = read / (hw.bandwidth * (pipeline ? 1 : hw.chipsPerUnit * w.units) * step.efficiency)
+  const memory = read / (hw.bandwidth * (pipeline || takesTurns(w) ? 1 : hw.chipsPerUnit * w.units) * step.efficiency)
   const writing = step.computeSeconds * (others / users)
   return (isDesktop(hw) ? 0 : REQUEST_SECONDS) + memory + step.overheadSeconds + writing + promptSeconds(w, context)
 }

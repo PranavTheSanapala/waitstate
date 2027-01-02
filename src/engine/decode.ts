@@ -79,6 +79,19 @@ export const GEFORCE_MOE_CACHE_COST = 1.4
 export const SPLIT_LAYER_MEASURED = { fast: 32e-6, slow: 113e-6 }
 /** Between the two, so the weakest figure here. */
 export const SPLIT_LAYER_SECONDS = 70e-6
+/**
+ * The same cost between GeForce cards, from two testers of llama.cpp's `-sm tensor`: 36 µs in
+ * October 2026 and 128 µs eight months earlier, without a tuned figure. 70 µs lies between them
+ * too, so it is used here as well.
+ */
+export const SPLIT_LAYER_MEASURED_HOME = { fast: 36e-6, slow: 128e-6 }
+
+/**
+ * - turns: each card holds some layers and waits while the others do theirs (llama.cpp's default).
+ *   More cards add room, not speed.
+ * - together: every card works on a slice of every layer (llama.cpp's `-sm tensor`).
+ */
+export type CardSharing = 'turns' | 'together'
 
 export interface Workload {
   model: ModelSpec
@@ -91,6 +104,8 @@ export interface Workload {
   context: number
   /** Overrides the share of rated bandwidth reached (0 to 1). */
   efficiency?: number
+  /** How cards at home share the model. Left out, they take turns, as llama.cpp does unless told otherwise. */
+  sharing?: CardSharing
   /** Overrides SPLIT_LAYER_SECONDS, to try the two ends of what was measured. */
   splitLayerSeconds?: number
   /** Overrides the average stored size of a weight, for a file whose real size is known. */
@@ -119,7 +134,7 @@ export interface DecodeEstimate {
   overheadSeconds: number
   /** The part of overheadSeconds that goes to widening 4-bit weights. 0 on chips with 4-bit units. */
   widenSeconds: number
-  /** Share of the step spent computing. The rest is waiting. */
+  /** Share of the step the average chip spends computing. The rest is waiting. */
   computingShare: number
   tokensPerSecondPerUser: number
   tokensPerSecondTotal: number
@@ -129,7 +144,7 @@ export interface DecodeEstimate {
   intensity: number
   /** Intensity at which the chip's compute, not its memory, becomes the limit. */
   ridge: number
-  /** Operations per second achieved, and the ceilings it sits under. */
+  /** Operations per second achieved, and the ceilings it sits under: one card's, when cards take turns. */
   achievedFlops: number
   peakFlops: number
   effectiveBandwidth: number
@@ -138,6 +153,10 @@ export interface DecodeEstimate {
   efficiency: number
   computePrecision: Precision
 }
+
+/** Several cards of which only one works at a time. A server's chips, and single ones, never do that. */
+export const takesTurns = (w: Pick<Workload, 'hardware' | 'units' | 'sharing'>): boolean =>
+  isDesktop(w.hardware) && w.units > 1 && w.sharing !== 'together'
 
 export const kvBytesPerToken = (m: ModelSpec): number => 2 * m.layers * m.kvHeads * m.headDim * KV_BYTES
 
@@ -206,10 +225,13 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const efficiency = w.efficiency ?? BANDWIDTH_EFFICIENCY
   const precision = computePrecision(hw, w.quant)
   // Tensor sharding: one batch, all chips on it. Pipeline sharding: users split
-  // into one group per chip, and each group sees one chip at a time.
+  // into one group per chip, and each group sees one chip at a time. Cards taking turns
+  // keep everyone in one batch, which then visits the cards one by one.
   const pipeline = hw.sharding === 'pipeline'
   const group = pipeline ? Math.ceil(users / chips) : users
-  const lanes = pipeline ? 1 : chips
+  const turns = takesTurns(w)
+  const lanes = pipeline || turns ? 1 : chips
+  const working = turns ? 1 : chips
 
   const { stored: weightBytes, read: weightsRead } = weightTraffic(w, group)
   const kvBytesPerUser = kvBytesPerToken(model) * context
@@ -220,15 +242,15 @@ export function estimateDecode(w: Workload): DecodeEstimate {
   const maxUsers = spare < 0 ? 0 : kvBytesPerUser === 0 ? Infinity : Math.floor(spare / kvBytesPerUser)
 
   const chipFlops = hw.flops[precision]!
-  const peakFlops = chipFlops * chips
-  const effectiveBandwidth = hw.bandwidth * chips * efficiency
+  const peakFlops = chipFlops * working
+  const effectiveBandwidth = hw.bandwidth * working * efficiency
 
   const flops = flopsPerToken(model, context)
   const cacheRead = group * kvBytesPerUser
   const bytesRead = weightsRead + cacheRead
   const memorySeconds = (weightsRead + cacheRead * cacheCost(hw, model)) / (hw.bandwidth * lanes * efficiency)
   const computeSeconds = (group * flops) / (chipFlops * lanes * COMPUTE_EFFICIENCY)
-  const splitSeconds = !pipeline && chips > 1 ? w.splitLayerSeconds ?? SPLIT_LAYER_SECONDS : 0
+  const splitSeconds = !pipeline && !turns && chips > 1 ? w.splitLayerSeconds ?? SPLIT_LAYER_SECONDS : 0
   const widening = widenSeconds(w, group) / lanes
   const overheadSeconds = model.layers * (layerSeconds(hw, model, w.quant) + splitSeconds) + widening
   const stepSeconds = memorySeconds + computeSeconds + overheadSeconds
@@ -247,7 +269,7 @@ export function estimateDecode(w: Workload): DecodeEstimate {
     computeSeconds,
     overheadSeconds,
     widenSeconds: widening,
-    computingShare: computeSeconds / stepSeconds,
+    computingShare: computeSeconds / stepSeconds / (turns ? chips : 1),
     tokensPerSecondPerUser: 1 / stepSeconds,
     tokensPerSecondTotal: users / stepSeconds,
     bound: computeSeconds >= memorySeconds ? 'compute' : 'memory',

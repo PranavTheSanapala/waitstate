@@ -1,8 +1,8 @@
 import {
-  MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP, MEASURED_SERVERS,
-  predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs, predictedServerMs,
+  MEASURED, MEASURED_BATCHES, MEASURED_FULL_LOAD, MEASURED_LLAMA_CPP, MEASURED_SERVERS, MEASURED_SHARED_CARDS,
+  predictedBatchMs, predictedFullLoad, predictedLlamaCpp, predictedMs, predictedServerMs, predictedSharedCards,
 } from './calibration'
-import { estimateDecode, SPLIT_LAYER_MEASURED, type Workload } from './decode'
+import { estimateDecode, SPLIT_LAYER_MEASURED, SPLIT_LAYER_MEASURED_HOME, takesTurns, type Workload } from './decode'
 import { isDesktop, type Precision } from './hardware'
 import { findModel } from './models'
 
@@ -23,6 +23,9 @@ export const CHECKS: readonly Check[] = [
   ...MEASURED_FULL_LOAD.map((p) => ({ quant: p.quant, desktop: false, moe: !!findModel(p.model)!.moe, users: Infinity, units: p.units, ratio: p.perGpu / predictedFullLoad(p) })),
   ...MEASURED_SERVERS.map((p) => ({ quant: p.quant, desktop: false, moe: !!p.model.moe, users: p.users, units: p.units ?? 1, ratio: predictedServerMs(p) / p.ms })),
   ...MEASURED_LLAMA_CPP.map((p) => ({ quant: p.quant, desktop: isDesktop(p.hardware), moe: !!p.model.moe, users: 1, units: 1, ratio: p.tokensPerSecond / predictedLlamaCpp(p) })),
+  // Cards working together are covered by the two measured costs below instead.
+  ...MEASURED_SHARED_CARDS.filter((p) => p.sharing === 'turns')
+    .map((p) => ({ quant: p.quant, desktop: true, moe: !!p.model.moe, users: 1, units: p.units, ratio: p.tokensPerSecond / predictedSharedCards(p) })),
 ]
 
 /** Chips with no published result we could use, or in Groq's case only one. */
@@ -56,19 +59,21 @@ export function speedRange(w: Workload): SpeedRange | null {
   const desktop = isDesktop(w.hardware)
   const alike = CHECKS.filter((c) => {
     if (unchecked) return true
+    if (c.desktop && c.units > 1 && !takesTurns(w)) return false
     // Mixtures of experts miss in their own way, and llama.cpp at home not as servers do.
     // Which experts many users share is a guess that does not touch a single user.
     if (c.moe) return !!w.model.moe && c.desktop === desktop && (w.users > 1 || c.users === 1)
     if (c.quant !== w.quant) return false
     if (c.desktop !== desktop) return false
     // In 16 bits, sharing is covered by the two measured costs below.
-    return c.quant !== 'fp16' || c.units === 1
+    return c.quant !== 'fp16' || c.units === 1 || desktop
   })
   const ratios = alike.map((c) => c.ratio)
+  const sharing = desktop ? SPLIT_LAYER_MEASURED_HOME : SPLIT_LAYER_MEASURED
   const speed = (splitLayerSeconds?: number) => estimateDecode({ ...w, splitLayerSeconds }).tokensPerSecondPerUser
   return {
-    low: speed(SPLIT_LAYER_MEASURED.slow) * Math.min(1 - LEAST_MISS, ...ratios),
-    high: speed(SPLIT_LAYER_MEASURED.fast) * Math.max(1 + LEAST_MISS, ...ratios),
+    low: speed(sharing.slow) * Math.min(1 - LEAST_MISS, ...ratios),
+    high: speed(sharing.fast) * Math.max(1 + LEAST_MISS, ...ratios),
     basis: unchecked ? 'unchecked' : 'checked',
     results: alike.length,
   }
