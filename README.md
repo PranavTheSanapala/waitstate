@@ -101,7 +101,7 @@ first token  = tokens in the chat × operations per token / (peak compute × eff
 ```
 
 It assumes nothing of the chat was kept from before, so it is the longest wait and not the usual one. [`src/engine/firstToken.ts`](src/engine/firstToken.ts)
-has the figures, and [`src/engine/promptCalibration.ts`](src/engine/promptCalibration.ts) every result they are held to. One user in all of them:
+has the figures, and [`src/engine/promptCalibration.ts`](src/engine/promptCalibration.ts) all 62 results they are held to. One user in all of them:
 
 | Published result | In the fit? | Estimate is within |
 |---|---|---|
@@ -112,7 +112,7 @@ has the figures, and [`src/engine/promptCalibration.ts`](src/engine/promptCalibr
 | Qwen3 8B to 32B on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp | yes | 30%; 9% on average |
 | The same testers' chats of 64K tokens | no | 37%, too fast |
 | gpt-oss 20B on an RTX 5090 (same source) | no | 31%, too slow |
-| Llama 2 7B on an RTX 4090 and 5090, empty chat, llama.cpp | no | 4% and 20%, too fast |
+| Llama 2 7B on an RTX 4090 and 5090, empty chat, llama.cpp | no | 4%, too slow, and 20%, too fast |
 | Llama 2 7B on M4 chips, empty chat, llama.cpp | the M4 Max | 2% |
 | Qwen2.5 7B and Qwen3 30B-A3B on an M2 Ultra, up to 32K tokens | only how much a long chat slows it | 27%, too slow |
 
