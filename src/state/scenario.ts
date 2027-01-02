@@ -1,6 +1,8 @@
 import { estimateDecode, type DecodeEstimate, type Workload } from '../engine/decode'
+import { firstTokenSeconds } from '../engine/firstToken'
 import { findHardware, type HardwareSpec, type Precision } from '../engine/hardware'
 import { findModel } from '../engine/models'
+import { firstTokenRange } from '../engine/promptCalibration'
 import { speedRange, type SpeedRange } from '../engine/range'
 
 export interface Rig {
@@ -87,6 +89,8 @@ export interface RigResult {
   estimate: DecodeEstimate
   /** Null when the user chose the efficiency. */
   range: SpeedRange | null
+  /** The wait before the first word. Null with an empty chat, where there is nothing to read. */
+  firstToken: { seconds: number; range: { low: number; high: number } | null } | null
   label: string
 }
 
@@ -99,6 +103,7 @@ export function evaluate(s: Scenario): RigResult[] {
       efficiency: s.efficiency ?? undefined,
     }
     const label = rig.units > 1 ? `${rig.units} × ${hardware.shortName}` : hardware.shortName
-    return { rig, hardware, workload, estimate: estimateDecode(workload), range: speedRange(workload), label }
+    const firstToken = s.context > 0 ? { seconds: firstTokenSeconds(workload), range: firstTokenRange(workload) } : null
+    return { rig, hardware, workload, estimate: estimateDecode(workload), range: speedRange(workload), firstToken, label }
   })
 }

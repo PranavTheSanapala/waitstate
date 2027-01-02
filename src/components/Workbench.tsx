@@ -89,6 +89,24 @@ function LikelyRange({ result: { estimate: e, range, hardware } }: { result: Rig
   )
 }
 
+/** The other half of what people feel: how long nothing happens after they press Enter. */
+function FirstWord({ result: { firstToken, estimate: e }, users, context }: { result: RigResult; users: number; context: number }) {
+  if (!firstToken) return null
+  const { seconds: wait, range } = firstToken
+  return (
+    <div className="grid items-baseline gap-x-6 gap-y-1.5 border-t border-line p-4 sm:grid-cols-2 sm:px-5">
+      <p>
+        First word after <span className="font-medium"><Tween value={wait} format={seconds} /></span>
+        {range && <span className="text-sm text-soft">, likely {seconds(range.low)} to {seconds(range.high)}</span>}
+      </p>
+      <p className="text-sm text-soft">
+        The chip reads the whole {tokens(context)}-token chat first{users > 1 ? ', while the others go on writing' : ''}. That takes as long as writing {num(wait / e.stepSeconds)} tokens. If it still remembers the chat, only your new message counts.{' '}
+        <a href="#method/first-word" className="text-ink underline underline-offset-4">How we know</a>
+      </p>
+    </div>
+  )
+}
+
 function CopyLink({ query }: { query: string }) {
   // Remember which link was copied, so any change to the setup resets the button.
   const [copied, setCopied] = useState<{ link: string; ok: boolean } | null>(null)
@@ -150,6 +168,7 @@ export function Workbench({ scenario, onChange }: { scenario: Scenario; onChange
                 <Stat label="Limited by" note={e.bound === 'memory' ? `Twice the compute adds ${gain(e, e.computeSeconds)}` : `Twice the memory speed adds ${gain(e, e.memorySeconds)}`}>{e.bound === 'memory' ? 'Memory' : 'Compute'}</Stat>
               </dl>
               <LikelyRange result={main} />
+              <FirstWord result={main} users={scenario.users} context={scenario.context} />
               <TimeStrip result={main} />
             </>
           ) : (

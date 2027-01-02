@@ -24,6 +24,7 @@ export function bytes(n: number): string {
 }
 
 export function seconds(s: number): string {
+  if (s >= 120) return `${trim(s / 60)} min`
   if (s >= 1) return `${trim(s)} s`
   if (s >= 1e-3) return `${trim(s * 1e3)} ms`
   return `${trim(s * 1e6)} µs`

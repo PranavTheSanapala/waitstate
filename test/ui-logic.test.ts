@@ -40,4 +40,13 @@ it('formats without inventing precision or hiding small shares', () => {
   expect(percent(0.00001)).toBe('<0.01%')
   expect(percent(0.08)).toBe('8%')
   expect(seconds(0.0000092)).toBe('9.2 µs')
+  expect(seconds(75)).toBe('75 s')
+  expect(seconds(304)).toBe('5.1 min')
+})
+
+it('a setup says how long its chat takes to read, and nothing when there is none', () => {
+  const [chip] = evaluate(parseScenario('?model=8b&gpu=m4max&ctx=32768'))
+  expect(chip!.firstToken!.range!.low).toBeLessThan(chip!.firstToken!.seconds)
+  expect(chip!.firstToken!.range!.high).toBeGreaterThan(chip!.firstToken!.seconds)
+  expect(evaluate(parseScenario('?model=8b&gpu=m4max&ctx=0'))[0]!.firstToken).toBeNull()
 })
