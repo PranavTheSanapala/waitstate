@@ -33,8 +33,8 @@ const H100_NVL: HardwareSpec = { ...findHardware('h100')!, id: 'h100-nvl', memor
 
 const M4_MAX = findHardware('m4max')!
 /** Apple's smaller M4 chips, with the same compute per GPU core. */
-const M4_MAX_32: HardwareSpec = { ...M4_MAX, id: 'm4max-32', shortName: 'M4 Max (32-core)', bandwidth: 0.41e12, flops: { fp16: 14.4e12 } }
-const M4_PRO: HardwareSpec = { ...M4_MAX, id: 'm4pro', shortName: 'M4 Pro', bandwidth: 0.273e12, flops: { fp16: 9e12 } }
+export const M4_MAX_32: HardwareSpec = { ...M4_MAX, id: 'm4max-32', shortName: 'M4 Max (32-core)', bandwidth: 0.41e12, flops: { fp16: 14.4e12 } }
+export const M4_PRO: HardwareSpec = { ...M4_MAX, id: 'm4pro', shortName: 'M4 Pro', bandwidth: 0.273e12, flops: { fp16: 9e12 } }
 /** Two chips joined together. The source does not say which GPU it has; this is the 76-core one. */
 export const M2_ULTRA: HardwareSpec = { ...M4_MAX, id: 'm2ultra', shortName: 'M2 Ultra', memoryBytes: 192e9, bandwidth: 0.8e12, flops: { fp16: 27.2e12 } }
 const RTX_3090: HardwareSpec = {
@@ -42,13 +42,13 @@ const RTX_3090: HardwareSpec = {
 }
 
 /** Tested by others, but not offered on the site. */
-const QWEN3_8B: ModelSpec = {
+export const QWEN3_8B: ModelSpec = {
   id: 'qwen3-8b', name: 'Qwen3 8B', totalParams: 8.19e9, activeParams: 8.19e9, tableParams: 151936 * 4096, layers: 36, heads: 32, kvHeads: 8, headDim: 128,
 }
-const LLAMA2_7B: ModelSpec = {
+export const LLAMA2_7B: ModelSpec = {
   id: 'llama2-7b', name: 'Llama 2 7B', totalParams: 6.74e9, activeParams: 6.74e9, layers: 32, heads: 32, kvHeads: 32, headDim: 128,
 }
-const QWEN25_7B: ModelSpec = {
+export const QWEN25_7B: ModelSpec = {
   id: 'qwen25-7b', name: 'Qwen2.5 Coder 7B', totalParams: 7.62e9, activeParams: 7.62e9, layers: 28, heads: 28, kvHeads: 4, headDim: 128,
 }
 /** Three layers in four use linear attention and keep no cache. In an empty chat that hardly shows. */
@@ -56,7 +56,7 @@ const QWEN35_27B: ModelSpec = {
   id: 'qwen35-27b', name: 'Qwen3.5 27B', totalParams: 26.9e9, activeParams: 26.9e9, layers: 64, heads: 24, kvHeads: 4, headDim: 256,
 }
 /** Its config gives the same shape as Qwen3.5 27B. */
-const QWEN38_27B: ModelSpec = { ...QWEN35_27B, id: 'qwen38-27b', name: 'Qwen3.8 27B' }
+export const QWEN38_27B: ModelSpec = { ...QWEN35_27B, id: 'qwen38-27b', name: 'Qwen3.8 27B' }
 /** Nobody has counted its experts, so its users pick evenly here, which makes us too slow. */
 const OLMOE: ModelSpec = {
   id: 'olmoe', name: 'OLMoE 1B-7B (MoE)', totalParams: 6.92e9, activeParams: 1.28e9,
