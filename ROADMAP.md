@@ -20,7 +20,7 @@ they recognise. Take the first open item.
 - [x] RTX PRO 6000 added, with checks from two testers in 16, 8 and 4 bits: all 4 to 9% too slow
 - [x] 4 bits on an H100, with a second tester. The H100 has no 4-bit units and spends 0.11 ms widening each billion weights it reads. Set on a 32B from one tester, it holds for a 70B from another: 63% too fast before, 13% now, the same as that tester's 8 bits
 - [x] Several users on a mixture of experts share more experts than random picks would. Nobody publishes counts, so `tools/experts` makes them from the weights of three models. 16 chats with Qwen3 30B-A3B need 68 of 128 experts a layer, not 82. FastGPU's test sends random words, which need about half of what random picks would: with that, 16 users of gpt-oss went from 30 to 51% too slow to 7 to 18% too fast
-- [ ] gpt-oss 120B with 16 users is now 18% too fast on both chips, against 7 to 10% for the 20B. The text counted was written by the 20B, so count answers the 120B wrote itself. Part may be other people's prompts being read between two tokens
+- [ ] gpt-oss 120B with 16 users is now 18% too fast on both chips, against 7 to 10% for the 20B. The text counted was written by the 20B, so count answers the 120B wrote itself. Other people's prompts are only part of it: if all 15 of them interrupt an answer, each token takes at most about 1.3 ms longer on the H100, where we are 1.7 ms short, and 1.2 ms on the RTX PRO 6000, where we are 2.4 ms short. For the 20B that would explain nearly all of the gap
 - [ ] Count the experts of OLMoE, whose speeds for 8 to 32 users are up to 28% too slow with random picks. Its weights are on Hugging Face, which the build machine can't reach
 - [ ] gpt-oss in 4 bits on an H100 is still 12% too fast for one user, and no H200 has been found running 4 bits
 - [x] Which edition of the RTX PRO 6000 clouds rent. FastGPU's raw logs name the Server Edition, the one we list, so the 4 to 9% is ours: the card probably reaches more than 88% of its rated bandwidth
@@ -29,8 +29,13 @@ they recognise. Take the first open item.
 - [ ] Two desktop cards under llama.cpp take turns, so the second adds no speed (4090: 54 tok/s on one, 53 on two). We assume they work together, as in vLLM. llama.cpp can now do that too: two 3090s run Llama 3.3 70B at 19.5 tok/s in turns and [31.9 with `-sm tensor`](https://computingforgeeks.com/rtx-3090-vs-5090-for-local-ai/). Let the user choose
 - [ ] A second source for the cost of sharing a model between chips: two engines differ by 3x on the only one we have
 
+- [ ] First tokens on a B200 in 4 bits take 2.5 to 6 times as long as we say. The only source has vLLM three times slower than SGLang on short prompts, so find a second one before changing the model
+- [ ] AWQ files on a chip with 4-bit units: prompts are read at the 16-bit rate (197 ms measured, 202 estimated), so writing for many users should count that too. It would make us slower for 16 users on an RTX PRO 6000, where we are already too slow
+- [ ] First tokens on servers with long chats (32K and up) and on several GPUs: no published result found yet
+
 ## Usefulness
-- [ ] Time to first token: reading the prompt is compute-bound and left out today, but it is half of what people feel. Both sources in `MEASURED_SERVERS` publish it, so it can be checked
+- [x] Time to first token. Reading the chat is shown beside the writing speed, with its own range. Nothing was tuned for an H100, and dense models there land within 17%. A 32K chat takes an M4 Max over a minute
+- [ ] Let people say how much of the chat is new. Most programs keep the rest, so the wait shown is the longest one
 - [ ] Cost per million tokens from an hourly price the user can edit. No built-in price without a source and a date
 - [ ] More models people ask about, gpt-oss first (its shape is already in calibration.ts, but it only comes in 4 bits, so the format choice has to follow the model): current Qwen, Llama, DeepSeek, Gemma and gpt-oss sizes, with parameters taken from their published configs
 - [ ] "What do I need?": start from a model, users and a target speed, and list the setups that reach it

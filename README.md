@@ -93,6 +93,31 @@ total        = users / step time
 - **A Groq rack is a pipeline.** One user moves at one chip's 150 TB/s, not the rack's 40 PB/s. Dividing by the
   rack's total would give millions of tokens per second.
 
+### The wait before the first word
+
+```
+first token  = tokens in the chat × operations per token / (peak compute × efficiency)
+               + one read of the weights + layers × cost per layer + 8 ms on a server
+```
+
+It assumes nothing of the chat was kept from before, so it is the longest wait and not the usual one. [`src/engine/firstToken.ts`](src/engine/firstToken.ts)
+has the figures, and [`src/engine/promptCalibration.ts`](src/engine/promptCalibration.ts) every result they are held to. One user in all of them:
+
+| Published result | In the fit? | Estimate is within |
+|---|---|---|
+| Dense models of 8B to 70B on an H100 and H200, 1,000-token prompts, vLLM (Spheron, FastGPU) | no | 17% |
+| The same on an RTX PRO 6000, in 16, 8 and 4 bits | one 4-bit result | 20% |
+| gpt-oss 20B and 120B on an H100 and RTX PRO 6000 | no | 13% and 38%, too fast |
+| Qwen3.8 27B in 4 bits on a B200, 1,000 and 7,700 tokens | no | **2.5 to 6 times too fast** |
+| Qwen3 8B to 32B on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp | yes | 30%; 9% on average |
+| The same testers' chats of 64K tokens | no | 37%, too fast |
+| gpt-oss 20B on an RTX 5090 (same source) | no | 31%, too slow |
+| Llama 2 7B on an RTX 4090 and 5090, empty chat, llama.cpp | no | 4% and 20%, too fast |
+| Llama 2 7B on M4 chips, empty chat, llama.cpp | the M4 Max | 2% |
+| Qwen2.5 7B and Qwen3 30B-A3B on an M2 Ultra, up to 32K tokens | only how much a long chat slows it | 27%, too slow |
+
+Several GPUs, and long prompts on servers other than the B200, have no check.
+
 ### How far to trust it
 
 The constants are fitted to one-user latencies on an H100 NVL ([arXiv 2609.12923](https://arxiv.org/abs/2609.12923)) and
@@ -167,7 +192,7 @@ estimates for 16 users went from 30 to 51% too slow to 7 to 18% too fast. The co
 OLMoE has not been counted, so its users still pick at random here.
 
 The cost of sharing a model between chips is the weakest figure: two engines on the same four GPUs differed by 3×.
-No usable result was found for the MI355X or Rubin. Prompt processing and speculative decoding are left out.
+No usable result was found for the MI355X or Rubin. Speculative decoding is left out.
 
 So the simulator gives a range with every speed ([`src/engine/range.ts`](src/engine/range.ts)). It stretches the estimate by
 the worst misses on similar setups, never by less than 5%, and covers both measured costs of sharing a model. Chips with
