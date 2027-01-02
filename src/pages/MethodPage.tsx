@@ -3,12 +3,13 @@ import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
 import { SharedExperts } from '../components/SharedExperts'
 import { BATCH_SOURCE, FASTGPU_RAW_SOURCE, FASTGPU_SCRIPT, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RED_HAT_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
-import { DESKTOP, FITTED, HELD_OUT, Measured, missOf, MOE_ONE_USER, MOE_SHARED, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
+import { DESKTOP, FIRST_WORD, FIRST_WORD_HOME, FITTED, HELD_OUT, Measured, missOf, MOE_ONE_USER, MOE_SHARED, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
 import { OneChanges } from '../components/OneChanges'
 import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
 import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, DENSE_LAYER_SECONDS, PACKED_LAYER_SECONDS, USABLE_MEMORY, WIDEN_SECONDS_PER_WEIGHT } from '../engine/decode'
 import { EXPERT_COUNTS, shareOfExperts } from '../engine/experts'
 import { PUBLISHED_FILES, predictedGigabytes, type PublishedFile } from '../engine/files'
+import { FOUR_BIT_PROMPT_EFFICIENCY, REQUEST_SECONDS } from '../engine/firstToken'
 import { findModel } from '../engine/models'
 import { percent } from '../format'
 
@@ -116,6 +117,22 @@ const CHAPTERS: Chapter[] = [
     </>,
   },
   {
+    id: 'first-word', title: 'How long until the first word', figure: (
+      <div className="grid gap-10">
+        <div><h3 className="mb-4">On servers, kept out of the tuning</h3><Measured rows={FIRST_WORD} unit="Milliseconds to the first word" /></div>
+        <div><h3 className="mb-4">At home: the worst result we kept out, for each chip</h3><Measured rows={FIRST_WORD_HOME} unit="Milliseconds to read 1,000 tokens" /></div>
+      </div>
+    ),
+    body: <>
+      <p>Before it writes, a chip reads your whole chat. All of its words can be read together, so here the limit is usually compute, not memory. That is why a Mac can write at a good speed and still make you wait over a minute for a long chat.</p>
+      <p>The wait is two operations per active weight for each token, plus attention over everything before it, plus one read of the weights. On servers we add {(REQUEST_SECONDS * 1000).toFixed(0)} ms for handling the request. We assume nothing was kept from earlier. Most chat programs do keep it, and then only your new message has to be read.</p>
+      <p>On an H100 and H200 we tuned nothing for this, and a dense model of 8B to 70B lands within 17%. gpt-oss 120B took 56 ms where we say 35.</p>
+      <p>The B200 in 4 bits is the weak spot. The one test we found waited 2.5 to 6 times as long as we say. An RTX PRO 6000 reaches {percent(FOUR_BIT_PROMPT_EFFICIENCY)} of its 4-bit compute on a prompt, and we assumed the B200 does too. The simulator’s range covers the gap.</p>
+      <p>At home, llama.cpp reads the prompt. Its speed was tuned on <Out href={RTX4090_2025_SOURCE}>an RTX 4090</Out> and <Out href={RTX5090_SOURCE}>a 5090</Out> with up to 32,768 tokens, and on <Out href={LLAMA_APPLE_SOURCE}>an M4 Max</Out> with 512. How much a long chat slows a Mac comes from <Out href={M2_ULTRA_SOURCE}>an M2 Ultra</Out>. A mixture of experts uses a GeForce badly: it gets about a quarter of the speed its size suggests.</p>
+    </>,
+    note: 'Server results are for prompts of about 1,000 random words, one user, from Spheron and FastGPU. We found none for long prompts except on the B200, and none for several GPUs.',
+  },
+  {
     id: 'range', title: 'Why each speed has a range',
     body: <>
       <p>The simulator stretches each estimate by the worst misses we found on setups like yours: the same number format, the same class of chip, and mixture-of-experts models judged by their own results.</p>
@@ -159,7 +176,7 @@ const CHAPTERS: Chapter[] = [
     id: 'left-out', title: 'What it leaves out',
     body: (
       <ul className="grid list-disc gap-2.5 pl-5">
-        <li>Reading the prompt. These are writing speeds only.</li>
+        <li>Other people’s prompts. Reading them slows everyone’s writing a little, and a busy server may make you queue.</li>
         <li>Differences in how chips are linked. Sharing a model costs a fixed time per layer, taken from one test on four H100s.</li>
         <li>Splitting a model the way llama.cpp does by default, where cards take turns and a second one adds room but no speed.</li>
         <li>Speed-ups such as speculative decoding, and slowdowns from the server software.</li>

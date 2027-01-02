@@ -1,5 +1,6 @@
 import { MEASURED, MEASURED_BATCHES, MEASURED_LLAMA_CPP, MEASURED_SERVERS, predictedBatchMs, predictedLlamaCpp, predictedMs, predictedServerMs } from '../engine/calibration'
 import { isDesktop } from '../engine/hardware'
+import { MEASURED_FIRST_TOKEN, MEASURED_PROMPT_SPEED, predictedFirstTokenMs, predictedPromptSpeed } from '../engine/promptCalibration'
 import { findModel } from '../engine/models'
 import { QUANT_LABEL, tokens } from '../format'
 
@@ -31,19 +32,33 @@ export const DESKTOP: Row[] = DESKTOP_POINTS
     name: `${p.hardware.shortName}, ${QUANT_LABEL[p.quant]}`, note: `${p.model.name}, ${tokens(p.context)}-token chat`,
     ms: 1000 / p.tokensPerSecond, predicted: 1000 / predictedLlamaCpp(p),
   }))
+
+/** Waits for a first word on servers, without the one result that set a figure. */
+export const FIRST_WORD: Row[] = MEASURED_FIRST_TOKEN.filter((p) => !p.fitted && p.hardware.id !== 'rtxpro6000').map((p) => ({
+  name: `${p.model.name}, ${QUANT_LABEL[p.quant]}`, note: `${p.hardware.shortName}, ${tokens(p.context)}-token prompt`, ms: p.ms, predicted: predictedFirstTokenMs(p),
+}))
+const HOME_PROMPTS = MEASURED_PROMPT_SPEED.filter((p) => !p.fitted)
+const readingOff = (p: (typeof HOME_PROMPTS)[number]) => Math.abs(p.tokensPerSecond / predictedPromptSpeed(p) - 1)
+/** At home, the worst result kept out of the tuning for each chip, as time for 1,000 tokens. */
+export const FIRST_WORD_HOME: Row[] = HOME_PROMPTS
+  .filter((p) => HOME_PROMPTS.every((q) => q.hardware !== p.hardware || readingOff(q) <= readingOff(p)))
+  .map((p) => ({
+    name: p.hardware.shortName, note: `${p.model.name}, ${p.before === 0 ? 'empty' : `${tokens(p.before)}-token`} chat`,
+    ms: 1e6 / p.tokensPerSecond, predicted: 1e6 / predictedPromptSpeed(p),
+  }))
 const off = (r: Row) => r.predicted / r.ms - 1
 /** The largest miss, rounded up to a whole percent. */
 export const missOf = (rows: Row[]) => `${Math.ceil(Math.max(...rows.map((r) => Math.abs(off(r)))) * 100)}%`
 
 /** Published latencies beside what the engine says for the same setup. */
-export function Measured({ rows }: { rows: Row[] }) {
+export function Measured({ rows, unit = 'Milliseconds per token' }: { rows: Row[]; unit?: string }) {
   const most = Math.max(...rows.flatMap((r) => [r.ms, r.predicted]))
   return (
     <div>
       <div className="mb-5 flex flex-wrap gap-x-6 gap-y-1">
         <span className="inline-flex items-center gap-2"><span className="size-2.5 bg-ink" />Measured</span>
         <span className="inline-flex items-center gap-2"><span className="size-2.5 bg-work" />Estimated</span>
-        <span className="text-soft">Milliseconds per token</span>
+        <span className="text-soft">{unit}</span>
       </div>
       <div className="grid gap-4">
         {rows.map((r) => (
@@ -53,7 +68,7 @@ export function Measured({ rows }: { rows: Row[] }) {
               {([[r.ms, 'text-ink'], [r.predicted, 'text-work']] as const).map(([ms, color]) => (
                 <div key={color} className="mb-1 flex items-center">
                   <div className="min-w-0 flex-1"><div className={`slats h-4 ${color}`} style={{ width: `${(ms / most) * 100}%` }} /></div>
-                  <span className="mono w-11 text-right">{ms.toFixed(1)}</span>
+                  <span className="mono w-11 text-right">{ms.toFixed(ms < 100 ? 1 : 0)}</span>
                 </div>
               ))}
             </div>
