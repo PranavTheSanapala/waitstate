@@ -30,7 +30,7 @@ export function HardwarePage() {
   const cells = useMemo(() => HARDWARE.map((h) => ({
     h,
     row: MODELS.map((m) => {
-      const scenario: Scenario = { modelId: m.id, quant, rigs: [{ hardwareId: h.id, units: 1 }], users: 1, context: 4096, efficiency: null }
+      const scenario: Scenario = { modelId: m.id, quant, rigs: [{ hardwareId: h.id, units: 1 }], users: 1, context: 4096, efficiency: null, sharing: 'turns' }
       return { m, scenario, e: evaluate(scenario)[0]!.estimate }
     }),
   })), [quant])

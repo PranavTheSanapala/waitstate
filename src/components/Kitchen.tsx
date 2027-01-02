@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { takesTurns } from '../engine/decode'
 import { useStill } from '../motion'
 import { percent, seconds } from '../format'
 import type { RigResult } from '../state/scenario'
@@ -145,6 +146,7 @@ export function Kitchen({ result }: { result: RigResult }) {
           : <>Deliveries take {seconds(e.memorySeconds)} per token, cooking takes {seconds(e.computeSeconds)}.</>}
         {e.overheadSeconds > 0 && <> {e.widenSeconds > 0 ? 'Starting each layer and widening the 4-bit weights' : 'Getting started on each layer'} takes {seconds(e.overheadSeconds)} more.</>}
         {idleLanes > 0 && <> The rack is {chips} such kitchens in a line, and {idleLanes} of them have no order to cook with this few users.</>}
+        {takesTurns(workload) && <> The {chips} cards do this one after another, each with its own layers, so {chips === 2 ? 'one is' : `${chips - 1} are`} always resting.</>}
         {' '}Shown about {slowdown.toLocaleString('en-US')}× slower than real life.
       </figcaption>
     </figure>

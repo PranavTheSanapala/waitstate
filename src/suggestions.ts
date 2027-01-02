@@ -1,4 +1,5 @@
 import type { Precision } from './engine/hardware'
+import { takesTurns } from './engine/decode'
 import { num, QUANT_LABEL } from './format'
 import { evaluate, MAX_USERS, type Scenario } from './state/scenario'
 
@@ -42,6 +43,7 @@ export function suggest(s: Scenario): Suggestion[] {
   // who would all wait longer for it.
   const gains = (patch: Partial<Scenario>, key: 'tokensPerSecondPerUser' | 'tokensPerSecondTotal', least: number) =>
     evaluate({ ...s, ...patch })[0]!.estimate[key] > e[key] * least
+  if (takesTurns(now.workload) && gains({ sharing: 'together' }, 'tokensPerSecondPerUser', 1.05)) add('Let the cards work together', { sharing: 'together' }, perUser)
   if (q && gains({ quant: q }, 'tokensPerSecondPerUser', 1.05)) add(`Switch to ${QUANT_LABEL[q]}`, { quant: q }, perUser)
   const more = Math.min(MAX_USERS, s.users * 8, e.maxUsers)
   if (more > s.users && gains({ users: more }, 'tokensPerSecondTotal', 1.25)) {

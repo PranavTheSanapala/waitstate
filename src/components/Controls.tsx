@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { BANDWIDTH_EFFICIENCY } from '../engine/decode'
+import { BANDWIDTH_EFFICIENCY, type CardSharing } from '../engine/decode'
 import { HARDWARE, type Precision } from '../engine/hardware'
 import { CUSTOM_MAX_B, CUSTOM_MIN_B, findModel, MODELS } from '../engine/models'
 import { percent, QUANT_LABEL, tokens } from '../format'
-import { CONTEXT_STEPS, MAX_RIGS, MAX_USERS, type Rig, type Scenario } from '../state/scenario'
+import { canShare, CONTEXT_STEPS, MAX_RIGS, MAX_USERS, type Rig, type Scenario } from '../state/scenario'
 import { Segment } from './bits'
 import { stepFromUsers, usersFromStep } from '../state/usersSlider'
 
@@ -16,6 +16,11 @@ const HINT: Record<Precision, string> = {
   fp16: 'Full quality, 2 bytes per weight',
   fp8: 'Half the size, almost the same quality',
   fp4: 'About a third of the size, some quality lost',
+}
+
+const SHARING: Record<CardSharing, string> = {
+  turns: 'How llama.cpp starts by default. More cards add room, not writing speed.',
+  together: 'Needs llama.cpp’s -sm tensor option, which is experimental and does not run every model.',
 }
 
 function Field({ label, htmlFor, value, children }: { label: string; htmlFor: string; value?: string; children: ReactNode }) {
@@ -130,6 +135,17 @@ export function Controls({ scenario: s, onChange }: Props) {
         >
           Add a chip to compare
         </button>
+      )}
+
+      {s.rigs.some(canShare) && (
+        <div>
+          <div className="mb-1 font-medium" aria-hidden="true">Cards at home</div>
+          <Segment
+            name="sharing" legend="How cards at home share the model" value={s.sharing} onChange={(sharing) => onChange({ sharing })}
+            options={[['turns', 'Take turns'], ['together', 'Work together']]}
+          />
+          <p className="mt-1.5 text-sm text-soft">{SHARING[s.sharing]}</p>
+        </div>
       )}
 
       <Field label="Users at once" htmlFor="users" value={String(s.users)}>

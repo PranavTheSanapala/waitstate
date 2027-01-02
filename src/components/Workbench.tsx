@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Mark } from '../brand/Mark'
-import { calculationsPerWeight, computeBoundAt, type DecodeEstimate } from '../engine/decode'
+import { calculationsPerWeight, computeBoundAt, takesTurns, type DecodeEstimate } from '../engine/decode'
 import { bytes, num, percent, QUANT_LABEL, seconds, tokens } from '../format'
 import { evaluate, formatScenario, type RigResult, type Scenario } from '../state/scenario'
 import { suggest } from '../suggestions'
@@ -164,7 +164,7 @@ export function Workbench({ scenario, onChange }: { scenario: Scenario; onChange
                     <Stat label={`All ${scenario.users} users`} note="tokens per second"><Tween value={e.tokensPerSecondTotal} format={num} /></Stat>
                   </>
                 )}
-                <Stat label="Waiting" note="of the time, the chip sits idle"><Tween value={1 - e.computingShare} format={percent} /></Stat>
+                <Stat label="Waiting" note={takesTurns(main.workload) ? 'of the time, each card sits idle' : 'of the time, the chip sits idle'}><Tween value={1 - e.computingShare} format={percent} /></Stat>
                 <Stat label="Limited by" note={e.bound === 'memory' ? `Twice the compute adds ${gain(e, e.computeSeconds)}` : `Twice the memory speed adds ${gain(e, e.memorySeconds)}`}>{e.bound === 'memory' ? 'Memory' : 'Compute'}</Stat>
               </dl>
               <LikelyRange result={main} />

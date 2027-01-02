@@ -1,6 +1,6 @@
-import { estimateDecode, type DecodeEstimate, type Workload } from '../engine/decode'
+import { estimateDecode, type CardSharing, type DecodeEstimate, type Workload } from '../engine/decode'
 import { firstTokenSeconds } from '../engine/firstToken'
-import { findHardware, type HardwareSpec, type Precision } from '../engine/hardware'
+import { findHardware, isDesktop, type HardwareSpec, type Precision } from '../engine/hardware'
 import { findModel } from '../engine/models'
 import { firstTokenRange } from '../engine/promptCalibration'
 import { speedRange, type SpeedRange } from '../engine/range'
@@ -19,7 +19,12 @@ export interface Scenario {
   context: number
   /** Null means the calibrated value for the model. */
   efficiency: number | null
+  /** How several cards at home share the model. Servers ignore it. */
+  sharing: CardSharing
 }
+
+/** Whether the way cards share a model makes a difference to this rig. */
+export const canShare = (r: Rig): boolean => r.units > 1 && isDesktop(findHardware(r.hardwareId)!)
 
 export const MAX_RIGS = 3
 export const MAX_USERS = 1024
@@ -32,6 +37,7 @@ export const DEFAULT_SCENARIO: Scenario = {
   users: 1,
   context: 4096,
   efficiency: null,
+  sharing: 'turns',
 }
 
 const QUANT_ALIASES: Record<string, Precision> = {
@@ -68,6 +74,7 @@ export function parseScenario(search: string): Scenario {
     users: clampInt(q.get('batch'), 1, MAX_USERS, d.users),
     context: clampInt(q.get('ctx'), 0, 131072, d.context),
     efficiency: eff >= 0.1 && eff <= 1 ? eff : null,
+    sharing: q.get('split')?.toLowerCase() === 'together' ? 'together' : d.sharing,
   }
 }
 
@@ -77,6 +84,7 @@ export function formatScenario(s: Scenario): string {
   q.set('batch', String(s.users))
   q.set('ctx', String(s.context))
   if (s.efficiency !== null) q.set('eff', String(s.efficiency))
+  if (s.sharing === 'together' && s.rigs.some(canShare)) q.set('split', 'together')
   const others = s.rigs.slice(1).map(formatRig).join(',')
   // Commas are legal in a query and far easier to read than %2C.
   return `?${q}${others ? `&vs=${others}` : ''}`
@@ -100,7 +108,7 @@ export function evaluate(s: Scenario): RigResult[] {
     const hardware = findHardware(rig.hardwareId)!
     const workload: Workload = {
       model, hardware, quant: s.quant, units: rig.units, users: s.users, context: s.context,
-      efficiency: s.efficiency ?? undefined,
+      efficiency: s.efficiency ?? undefined, sharing: s.sharing,
     }
     const label = rig.units > 1 ? `${rig.units} × ${hardware.shortName}` : hardware.shortName
     const firstToken = s.context > 0 ? { seconds: firstTokenSeconds(workload), range: firstTokenRange(workload) } : null

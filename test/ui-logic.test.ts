@@ -50,3 +50,11 @@ it('a setup says how long its chat takes to read, and nothing when there is none
   expect(chip!.firstToken!.range!.high).toBeGreaterThan(chip!.firstToken!.seconds)
   expect(evaluate(parseScenario('?model=8b&gpu=m4max&ctx=0'))[0]!.firstToken).toBeNull()
 })
+
+it('offers to let two cards at home work together, and stops once they do', () => {
+  const offers = (link: string) => suggest(parseScenario(link)).map((g) => g.label)
+  const link = '?model=70b&quant=int4&gpu=2x-rtx5090'
+  expect(offers(link)).toContain('Let the cards work together')
+  expect(offers(`${link}&split=together`)).not.toContain('Let the cards work together')
+  expect(offers('?model=70b&quant=int4&gpu=2x-h100')).not.toContain('Let the cards work together')
+})
