@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { Article, type Chapter } from '../components/Article'
 import { Out } from '../components/bits'
 import { SharedExperts } from '../components/SharedExperts'
-import { BATCH_SOURCE, FASTGPU_RAW_SOURCE, FASTGPU_SCRIPT, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RED_HAT_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE } from '../engine/calibration'
-import { DESKTOP, FIRST_WORD, FIRST_WORD_HOME, FITTED, HELD_OUT, Measured, missOf, MOE_ONE_USER, MOE_SHARED, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
+import { BATCH_SOURCE, FASTGPU_RAW_SOURCE, FASTGPU_SCRIPT, FASTGPU_SOURCE, FULL_LOAD_SOURCE, GEFORCE_2026_SOURCE, GEFORCE_8BIT_SOURCE, GEFORCE_LONG_SOURCE, LLAMA_APPLE_SOURCE, LLAMA_CUDA_SOURCE, M2_ULTRA_SOURCE, MEASURED_SOURCE, RTX4090_2025_SOURCE, RTX4090_SOURCE, RTX5090_OS_SOURCE, RED_HAT_SOURCE, RTX5090_SOURCE, SPHERON_SOURCE, TENSOR_SPLIT_SOURCE, TWO_3090_LONG_SOURCE, TWO_3090_SOURCE } from '../engine/calibration'
+import { CARDS_IN_TURNS, CARDS_TOGETHER, DESKTOP, FIRST_WORD, FIRST_WORD_HOME, FITTED, HELD_OUT, Measured, missOf, MOE_ONE_USER, MOE_SHARED, PACKED_CHECKS, PACKED_FITTED } from '../components/Measured'
 import { OneChanges } from '../components/OneChanges'
 import { gain, PROCESSOR_SOURCE, RTX_5090_TESTERS, WINDOWS_TO_LINUX } from '../engine/spread'
-import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, DENSE_LAYER_SECONDS, PACKED_LAYER_SECONDS, USABLE_MEMORY, WIDEN_SECONDS_PER_WEIGHT } from '../engine/decode'
+import { BANDWIDTH_EFFICIENCY, COMPUTE_EFFICIENCY, DENSE_LAYER_SECONDS, PACKED_LAYER_SECONDS, SPLIT_LAYER_MEASURED_HOME, SPLIT_LAYER_SECONDS, USABLE_MEMORY, WIDEN_SECONDS_PER_WEIGHT } from '../engine/decode'
 import { EXPERT_COUNTS, shareOfExperts } from '../engine/experts'
 import { PUBLISHED_FILES, predictedGigabytes, type PublishedFile } from '../engine/files'
 import { FOUR_BIT_PROMPT_EFFICIENCY, REQUEST_SECONDS } from '../engine/firstToken'
@@ -117,6 +117,22 @@ const CHAPTERS: Chapter[] = [
     </>,
   },
   {
+    id: 'two-cards', title: 'Two cards in one PC', figure: (
+      <div className="grid gap-10">
+        <div><h3 className="mb-4">Taking turns, llama.cpp’s default</h3><Measured rows={CARDS_IN_TURNS} /></div>
+        <div><h3 className="mb-4">Working together</h3><Measured rows={CARDS_TOGETHER} /></div>
+      </div>
+    ),
+    body: <>
+      <p>A second card often adds no writing speed. By default llama.cpp gives each card some of the layers, and a card rests while the other works. An 8B model in 16 bits wrote <Out href={RTX4090_SOURCE}>54 tokens per second on one RTX 4090</Out>, 53 on two and 52 on eight. What you gain is room for a bigger model. Long prompts are also read faster, because the first card can start on the next piece.</p>
+      <p>Started with <code className="mono">-sm tensor</code>, llama.cpp splits every layer, and the cards work at the same time. That took a 70B model on <Out href={TWO_3090_LONG_SOURCE}>two RTX 3090s</Out> from 19.5 to 31.9 tokens per second, and a 32B model from <Out href={TWO_3090_SOURCE}>35 to 60</Out>. Its makers call it experimental, and it does not run every model.</p>
+      <p>Until January 2027 we assumed cards always work together. Now you choose, and taking turns is where the simulator starts. None of these results were used for tuning.</p>
+      <p>Together, cards must swap results on every layer. One tester lost about {micro(SPLIT_LAYER_MEASURED_HOME.fast)} millionths of a second each time and <Out href={TENSOR_SPLIT_SOURCE}>another, eight months earlier,</Out> up to {micro(SPLIT_LAYER_MEASURED_HOME.slow)}. We use {micro(SPLIT_LAYER_SECONDS)}, the figure we already had for servers, and the range covers both. Small models can lose by it: that second tester’s 8B was slower on two cards than others get from one.</p>
+      <p>A mixture of experts is the weak spot. gpt-oss 120B on four cards was up to half as fast again in our estimate as in the test.</p>
+    </>,
+    note: 'The 2024 table also has an 8B in 4 bits, where we are 26 to 33% too fast on two to eight cards, and 20% on one. Everything here was measured on RTX 3090s and 4090s, with one user.',
+  },
+  {
     id: 'first-word', title: 'How long until the first word', figure: (
       <div className="grid gap-10">
         <div><h3 className="mb-4">On servers, kept out of the tuning</h3><Measured rows={FIRST_WORD} unit="Milliseconds to the first word" /></div>
@@ -130,7 +146,7 @@ const CHAPTERS: Chapter[] = [
       <p>The B200 in 4 bits is the weak spot. The one test we found waited 2.5 to 6 times as long as we say. An RTX PRO 6000 reaches {percent(FOUR_BIT_PROMPT_EFFICIENCY)} of its 4-bit compute on a prompt, and we assumed the B200 does too. The simulator’s range covers the gap.</p>
       <p>At home, llama.cpp reads the prompt. Its speed was tuned on <Out href={RTX4090_2025_SOURCE}>an RTX 4090</Out> and <Out href={RTX5090_SOURCE}>a 5090</Out> with up to 32,768 tokens, and on <Out href={LLAMA_APPLE_SOURCE}>an M4 Max</Out> with 512. How much a long chat slows a Mac comes from <Out href={M2_ULTRA_SOURCE}>an M2 Ultra</Out>. A mixture of experts uses a GeForce badly: it gets about a quarter of the speed its size suggests.</p>
     </>,
-    note: 'Server results are for prompts of about 1,000 random words, one user, from Spheron and FastGPU. We found none for long prompts except on the B200, and none for several GPUs.',
+    note: 'Server results are for prompts of about 1,000 random words, one user, from Spheron and FastGPU. We found none for long prompts except on the B200, and none for several server GPUs. Two RTX 3090s working together read a prompt 1.32 times as fast as one, and we use that for any number of cards.',
   },
   {
     id: 'range', title: 'Why each speed has a range',
@@ -177,8 +193,7 @@ const CHAPTERS: Chapter[] = [
     body: (
       <ul className="grid list-disc gap-2.5 pl-5">
         <li>Other people’s prompts. Reading them slows everyone’s writing a little, and a busy server may make you queue.</li>
-        <li>Differences in how chips are linked. Sharing a model costs a fixed time per layer, taken from one test on four H100s.</li>
-        <li>Splitting a model the way llama.cpp does by default, where cards take turns and a second one adds room but no speed.</li>
+        <li>Differences in how chips are linked. Sharing a model costs a fixed time per layer, whatever the cable or slot.</li>
         <li>Speed-ups such as speculative decoding, and slowdowns from the server software.</li>
         <li>Chips without 4-bit units still compute INT4 weights in a wider format. Chat histories stay in 16 bits.</li>
         <li>{percent(1 - USABLE_MEMORY)} of memory is set aside for the server itself.</li>

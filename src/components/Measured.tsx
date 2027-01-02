@@ -1,4 +1,4 @@
-import { MEASURED, MEASURED_BATCHES, MEASURED_LLAMA_CPP, MEASURED_SERVERS, predictedBatchMs, predictedLlamaCpp, predictedMs, predictedServerMs } from '../engine/calibration'
+import { MEASURED, MEASURED_BATCHES, MEASURED_LLAMA_CPP, MEASURED_SERVERS, MEASURED_SHARED_CARDS, predictedBatchMs, predictedLlamaCpp, predictedMs, predictedServerMs, predictedSharedCards } from '../engine/calibration'
 import { isDesktop } from '../engine/hardware'
 import { MEASURED_FIRST_TOKEN, MEASURED_PROMPT_SPEED, predictedFirstTokenMs, predictedPromptSpeed } from '../engine/promptCalibration'
 import { findModel } from '../engine/models'
@@ -32,6 +32,16 @@ export const DESKTOP: Row[] = DESKTOP_POINTS
     name: `${p.hardware.shortName}, ${QUANT_LABEL[p.quant]}`, note: `${p.model.name}, ${tokens(p.context)}-token chat`,
     ms: 1000 / p.tokensPerSecond, predicted: 1000 / predictedLlamaCpp(p),
   }))
+
+/** Several cards at home, either way of sharing. Results in 4 bits from 2024 are in range.ts but not shown: one card of that age misses as much. */
+const sharedRows = (sharing: 'turns' | 'together'): Row[] => MEASURED_SHARED_CARDS
+  .filter((p) => p.sharing === sharing && (p.quant === 'fp16' || p.model.id !== '8b' || sharing === 'together'))
+  .map((p) => ({
+    name: `${p.units} × ${p.hardware.shortName}`, note: `${p.model.name}, ${QUANT_LABEL[p.quant]}, ${tokens(p.context)}-token chat`,
+    ms: 1000 / p.tokensPerSecond, predicted: 1000 / predictedSharedCards(p),
+  }))
+export const CARDS_IN_TURNS = sharedRows('turns')
+export const CARDS_TOGETHER = sharedRows('together')
 
 /** Waits for a first word on servers, without the one result that set a figure. */
 export const FIRST_WORD: Row[] = MEASURED_FIRST_TOKEN.filter((p) => !p.fitted && p.hardware.id !== 'rtxpro6000').map((p) => ({

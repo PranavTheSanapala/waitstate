@@ -59,6 +59,7 @@ Every setup lives in the address, so a result can be shared:
 | `batch` | users at once, 1 to 1024 |
 | `ctx` | tokens of history per user; `0` leaves the KV cache out |
 | `eff` | share of rated bandwidth reached, 0.1 to 1 |
+| `split` | `together` if several GeForce cards work on every layer at once (`-sm tensor` in llama.cpp); left out, they take turns |
 
 ## The model
 
@@ -77,6 +78,9 @@ total        = users / step time
   hardly any overlap within a layer, and the roofline was up to 19% too fast at 64 users.
 - **A layer has a fixed cost:** 20 µs in 16 bits, 50 µs on a server when 8 or 4-bit weights have to be unpacked, or 60 µs with
   experts to route to. Several chips sharing it add 70 µs.
+- **Two cards at home take turns** unless you say otherwise, because that is how llama.cpp starts. Each holds some of the layers and
+  rests while the other works, so a second card adds room and reads long prompts faster, but writes no faster. Working together (`-sm tensor`) they nearly halve the
+  time spent reading memory, and pay the 70 µs.
 - **An H100 or H200 has to widen 4-bit weights** before it can calculate, which takes 0.11 ms for each billion it reads. Chips with
   4-bit units skip that. It makes a 32B model in 4 bits 27% slower on an H100 than its memory traffic suggests. No H200 result was found; it has the same processor.
 - **Desktop chips are assumed to run llama.cpp.** That costs 25 µs a layer on a GeForce and 90 µs on a Mac, and reading the
@@ -116,7 +120,8 @@ has the figures, and [`src/engine/promptCalibration.ts`](src/engine/promptCalibr
 | Llama 2 7B on M4 chips, empty chat, llama.cpp | the M4 Max | 2% |
 | Qwen2.5 7B and Qwen3 30B-A3B on an M2 Ultra, up to 32K tokens | only how much a long chat slows it | 27%, too slow |
 
-Several GPUs, and long prompts on servers other than the B200, have no check.
+Several server GPUs, and long prompts on servers other than the B200, have no check. At home, two RTX 3090s working together read a prompt
+1.32 times as fast as one. Cards taking turns gain on long prompts only: 1.4 times (RTX 3090) and 1.7 times (4090) with 8,192 tokens, where we say 1.5.
 
 ### How far to trust it
 
@@ -153,6 +158,11 @@ hold the model to every row below:
 | Qwen3 30B-A3B (mixture of experts) in 8 bits on the same M2 Ultra | no | 32%, too fast |
 | Llama 2 7B in 4 bits on an RTX 3090, 4090 and 5090, llama.cpp of 2025, two testers ([source](https://github.com/ggml-org/llama.cpp/discussions/15013)) | no | 4% for one; for the other 8% on the 3090 and 24% on the 5090, too fast |
 | Llama 3 8B on an RTX 3090 and 4090, an older llama.cpp ([source](https://github.com/XiongjieDai/GPU-Benchmarks-on-LLM-Inference)) | no | 5% in 16 bits; 27% in 4 bits, too fast |
+| Llama 3 8B in 16 bits on two, four and eight RTX 4090s taking turns, and 70B in 4 bits on two 4090s or two 3090s (same source) | no | 3% |
+| Llama 3 8B in 4 bits on two to eight RTX 4090s taking turns (same source) | no | 33%, too fast |
+| Llama 3.3 70B and Qwen3 32B in 4 bits on two RTX 3090s, taking turns and together, llama.cpp of October 2026 ([source](https://computingforgeeks.com/dual-gpu-llm-build-pcie-power/)) | no | 14%, too slow |
+| Llama 3 8B on two and 70B on two and four RTX 3090s working together, February 2026 ([source](https://github.com/ikawrakow/ik_llama.cpp/discussions/1247)) | no | 6% for the 70B; 28% for the 8B, too fast |
+| gpt-oss 120B (mixture of experts) on four RTX 3090s working together (same source) | no | **52%, too fast** |
 | Qwen3 30B-A3B (mixture of experts) in 4 bits on an RTX 4090 and 5090, 4K to 32K tokens, llama.cpp | no | 11% on the 4090; 30% on the 5090, too fast |
 | Qwen3.5 27B in 4 bits on an RTX 5090 under Ubuntu 26.04, empty chat, llama.cpp of September 2026 ([source](https://github.com/ggml-org/llama.cpp/issues/28196)) | no | 1% |
 | Qwen3 30B-A3B on the same card, empty chat | no | 36%, too slow |
@@ -191,7 +201,7 @@ experts than real chats, so such a test should make a mixture of experts look fa
 estimates for 16 users went from 30 to 51% too slow to 7 to 18% too fast. The count is small: 32 chats and 16 random-word answers, all written by gpt-oss 20B.
 OLMoE has not been counted, so its users still pick at random here.
 
-The cost of sharing a model between chips is the weakest figure: two engines on the same four GPUs differed by 3×.
+The cost of sharing a model between chips is the weakest figure: two engines on the same four H100s differed by 3×, and so did two testers of llama.cpp on RTX 3090s.
 No usable result was found for the MI355X or Rubin. Speculative decoding is left out.
 
 So the simulator gives a range with every speed ([`src/engine/range.ts`](src/engine/range.ts)). It stretches the estimate by
